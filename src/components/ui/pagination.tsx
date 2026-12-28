@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { PaginationMeta } from '@/lib/api/api';
 import { formatNumber } from '@/lib/format';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Pagination control.
@@ -27,6 +28,7 @@ export function Pagination({
   onPageChange: (page: number) => void;
   isFetching?: boolean;
 }) {
+  const { t } = useTranslations();
   if (meta.total === 0) {
     return null;
   }
@@ -37,9 +39,11 @@ export function Pagination({
   return (
     <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 sm:flex-row">
       <p className="text-xs text-slate-500">
-        عرض <span className="font-medium text-slate-700 tabular">{formatNumber(first)}</span>–
-        <span className="font-medium text-slate-700 tabular">{formatNumber(last)}</span> من{' '}
-        <span className="font-medium text-slate-700 tabular">{formatNumber(meta.total)}</span>
+        {t('عرض {0}–{1} من {2}', [
+          formatNumber(first),
+          formatNumber(last),
+          formatNumber(meta.total),
+        ])}
       </p>
 
       <div className="flex items-center gap-2">
@@ -52,9 +56,7 @@ export function Pagination({
           // document, so the glyph is mirrored rather than replaced by a second
           // icon that would have to be kept in sync.
           icon={<ArrowLeft className="h-3.5 w-3.5 rtl:-scale-x-100" />}
-        >
-          السابق
-        </Button>
+        >{t("السابق")}</Button>
 
         <span className="px-1 text-xs text-slate-500 tabular">
           {meta.page} / {Math.max(meta.totalPages, 1)}
@@ -65,9 +67,7 @@ export function Pagination({
           size="sm"
           onClick={() => onPageChange(meta.page + 1)}
           disabled={!meta.hasNextPage || isFetching}
-        >
-          التالي
-          <ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
+        >{t("التالي")}<ArrowRight className="h-3.5 w-3.5 rtl:-scale-x-100" />
         </Button>
       </div>
     </div>

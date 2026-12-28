@@ -28,13 +28,14 @@ export const purchasesApi = {
     return request(`/api/admin/purchases/${id}`, { authenticated: true });
   },
 
-  create(body: Record<string, unknown>): Promise<PurchaseCreationResult> {
-    return request('/api/admin/purchases', { method: 'POST', body, authenticated: true });
+  create(body: Record<string, unknown>, idempotencyKey?: string): Promise<PurchaseCreationResult> {
+    return request('/api/admin/purchases', { method: 'POST', body, idempotencyKey, authenticated: true });
   },
 
-  createReturn(purchaseId: string, body: Record<string, unknown>): Promise<PurchaseReturnDetail> {
+  createReturn(purchaseId: string, body: Record<string, unknown>, idempotencyKey?: string): Promise<PurchaseReturnDetail> {
     return request(`/api/admin/purchases/${purchaseId}/returns`, {
       method: 'POST',
+      idempotencyKey,
       body,
       authenticated: true,
     });

@@ -97,6 +97,16 @@ export interface PublicStoreSettings {
 }
 
 export interface AdminStoreSettings extends PublicStoreSettings {
+  /**
+   * Arabic translations, returned RAW beside the English base fields regardless of
+   * the request locale so the admin form can edit both languages at once. An empty
+   * string means "no translation" — the storefront falls back to the base field.
+   */
+  storeNameAr: string;
+  taglineAr: string;
+  descriptionAr: string;
+  addressAr: string;
+  openingHoursAr: string;
   defaultMinimumStock: number;
   /**
    * Cloudinary `public_id` of the current logo, or `''` when the logo is an external URL.
@@ -166,6 +176,12 @@ export interface ProductImage {
 }
 
 export interface ProductDetail extends ProductListItem {
+  nameEn: string;
+  nameAr: string | null;
+  unitEn: string;
+  unitAr: string | null;
+  descriptionEn: string | null;
+  descriptionAr: string | null;
   description: string | null;
   images: ProductImage[];
 }
@@ -184,6 +200,10 @@ export interface ProductOption {
 // ── Categories ────────────────────────────────────────────────────────────────
 
 export interface Category {
+  nameEn: string;
+  nameAr: string | null;
+  descriptionEn: string | null;
+  descriptionAr: string | null;
   id: string;
   name: string;
   slug: string;
@@ -205,6 +225,8 @@ export interface CategoryOption {
 // ── Suppliers ─────────────────────────────────────────────────────────────────
 
 export interface Supplier {
+  nameEn: string;
+  nameAr: string | null;
   id: string;
   name: string;
   phone: string | null;
@@ -244,7 +266,9 @@ export interface StockMovement {
   id: string;
   type: StockMovementType;
   quantity: number;
+  quantityBefore: number;
   quantityAfter: number;
+  actorAdminId: string | null;
   referenceType: string | null;
   referenceId: string | null;
   reason: string | null;
@@ -308,8 +332,13 @@ export interface PurchaseListItem {
   returnedAmount: Money;
 }
 
+interface LineReturns {
+  returnedQuantity: number;
+  returnedAmount: Money;
+}
+
 export interface PurchaseDetail extends PurchaseListItem {
-  items: PurchaseLineItem[];
+  items: Array<PurchaseLineItem & LineReturns>;
   returns: PurchaseReturnSummary[];
 }
 
@@ -368,7 +397,7 @@ export interface SaleListItem {
 }
 
 export interface SaleDetail extends SaleListItem {
-  items: SaleLineItem[];
+  items: Array<SaleLineItem & LineReturns>;
   returns: SaleReturnSummary[];
   totals: { revenue: Money; cogs: Money; grossProfit: Money };
   returnTotals: { revenue: Money; cogs: Money; grossProfit: Money };
@@ -406,6 +435,8 @@ export interface SaleCreationResult {
 export interface ExpenseCategory {
   id: string;
   name: string;
+  nameEn: string;
+  nameAr: string | null;
   isActive: boolean;
   expenseCount: number;
   createdAt: string;
@@ -413,6 +444,8 @@ export interface ExpenseCategory {
 }
 
 export interface Expense {
+  descriptionEn: string;
+  descriptionAr: string | null;
   id: string;
   expenseCategory: { id: string; name: string } | null;
   amount: Money;
@@ -428,6 +461,8 @@ export interface DailySeriesPoint {
   date: string;
   sales: Money;
   purchases: Money;
+  netSales: Money;
+  netPurchases: Money;
   expenses: Money;
 }
 
@@ -445,6 +480,9 @@ export interface ProfitReport {
   saleCount: number;
   returnCount: number;
   unitsSold: number;
+  grossUnitsSold: number;
+  unitsReturned: number;
+  averageSaleValue: Money;
   hasSales: boolean;
 }
 
@@ -456,6 +494,7 @@ export interface SalesReport {
   salesReturns: Money;
   netSales: Money;
   unitsSold: number;
+  grossUnitsSold: number;
   unitsReturned: number;
   cogs: Money;
   grossProfit: Money;
@@ -485,7 +524,7 @@ export interface PurchaseReport {
     unitsPurchased: number;
     total: Money;
   }>;
-  daily: Array<{ date: string; purchases: Money }>;
+  daily: Array<{ date: string; purchases: Money; returns: Money }>;
 }
 
 export interface InventoryReport {
@@ -546,6 +585,10 @@ export interface DashboardReport {
   cards: {
     sales: Money;
     purchases: Money;
+    salesReturns: Money;
+    purchaseReturns: Money;
+    netSales: Money;
+    netPurchases: Money;
     expenses: Money;
     cogs: Money;
     grossProfit: Money;

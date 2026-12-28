@@ -25,6 +25,7 @@ import { adminApi } from '@/lib/api/admin';
 import { describeRange, RANGE_PRESETS, resolvePreset, type RangePresetKey, utcOffsetMinutes } from '@/lib/dates';
 import { formatMoney, formatNumber, formatPercent } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Reports.
@@ -51,16 +52,17 @@ import { cn } from '@/lib/utils';
  */
 
 const REPORTS = [
-  { key: 'profit', label: 'الأرباح' },
-  { key: 'sales', label: 'المبيعات' },
-  { key: 'purchases', label: 'المشتريات' },
-  { key: 'inventory', label: 'المخزون' },
-  { key: 'expenses', label: 'المصاريف' },
+  { key: 'profit', label: "الأرباح" },
+  { key: 'sales', label: "المبيعات" },
+  { key: 'purchases', label: "المشتريات" },
+  { key: 'inventory', label: "المخزون" },
+  { key: 'expenses', label: "المصاريف" },
 ] as const;
 
 type ReportKey = (typeof REPORTS)[number]['key'];
 
 export default function ReportsPage() {
+  const { t, countLabel } = useTranslations();
   const { currencySymbol } = useSettings();
 
   const [report, setReport] = React.useState<ReportKey>('profit');
@@ -86,6 +88,7 @@ export default function ReportsPage() {
     from: period.from,
     to: period.to,
     utcOffsetMinutes: utcOffsetMinutes(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
 
   const profitQuery = useQuery({
@@ -121,23 +124,21 @@ export default function ReportsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="التقارير"
-        description={`${describeRange(period.from, period.to)} · كل الأرقام يحسبها الخادم من العمليات المسجّلة.`}
+        title={t("التقارير")}
+        description={t("{0} · كل الأرقام يحسبها الخادم من العمليات المسجّلة.", [describeRange(period.from, period.to)])}
         actions={
           <Button
             variant="secondary"
             icon={<Download className="h-4 w-4" />}
             onClick={() => window.print()}
-          >
-            طباعة
-          </Button>
+          >{t("طباعة")}</Button>
         }
       />
 
       {/* ── Controls ──────────────────────────────────────────────────────── */}
       <Card className="print-hidden">
         <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="نوع التقرير">
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t("نوع التقرير")}>
             {REPORTS.map((option) => (
               <button
                 key={option.key}
@@ -152,22 +153,20 @@ export default function ReportsPage() {
                     : 'text-slate-600 hover:bg-slate-100',
                 )}
               >
-                {option.label}
+                {t(option.label)}
               </button>
             ))}
           </div>
 
           <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-              الفترة
-              <NativeSelect
+            <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("الفترة")}<NativeSelect
                 value={preset}
                 onChange={(event) => setPreset(event.target.value as RangePresetKey)}
                 className="w-44"
               >
                 {RANGE_PRESETS.map((option) => (
                   <option key={option.key} value={option.key}>
-                    {option.label}
+                    {t(option.label)}
                   </option>
                 ))}
               </NativeSelect>
@@ -175,18 +174,14 @@ export default function ReportsPage() {
 
             {preset === 'custom' ? (
               <>
-                <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-                  من
-                  <Input
+                <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("من تاريخ")}<Input
                     type="date"
                     value={customFrom}
                     onChange={(event) => setCustomFrom(event.target.value)}
                     className="w-40"
                   />
                 </label>
-                <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-                  إلى
-                  <Input
+                <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("إلى تاريخ")}<Input
                     type="date"
                     value={customTo}
                     min={customFrom}
@@ -209,38 +204,38 @@ export default function ReportsPage() {
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="صافي المبيعات"
+              label={t("صافي المبيعات")}
               value={money(profitQuery.data?.netSales, currencySymbol)}
               hint={
                 profitQuery.data
-                  ? `إجمالي ${formatMoney(profitQuery.data.grossSales, currencySymbol)} − مرتجعات ${formatMoney(profitQuery.data.salesReturns, currencySymbol)}`
+                  ? t("إجمالي {0} − مرتجعات {1}", [formatMoney(profitQuery.data.grossSales, currencySymbol), formatMoney(profitQuery.data.salesReturns, currencySymbol)])
                   : undefined
               }
               isLoading={profitQuery.isPending}
             />
             <StatCard
-              label="تكلفة البضاعة المباعة"
+              label={t("تكلفة البضاعة المباعة")}
               value={money(profitQuery.data?.cogs, currencySymbol)}
-              hint="مجمّدة على التكلفة عند بيع كل صنف"
+              hint={t("مجمّدة على التكلفة عند بيع كل صنف")}
               isLoading={profitQuery.isPending}
             />
             <StatCard
-              label="الربح الإجمالي"
+              label={t("الربح الإجمالي")}
               value={money(profitQuery.data?.grossProfit, currencySymbol)}
               hint={
                 profitQuery.data?.hasSales
-                  ? `هامش ${formatPercent(profitQuery.data.grossMarginPercent)}`
+                  ? t("هامش {0}", [formatPercent(profitQuery.data.grossMarginPercent)])
                   : undefined
               }
               tone="positive"
               isLoading={profitQuery.isPending}
             />
             <StatCard
-              label="الربح الصافي"
+              label={t("الربح الصافي")}
               value={money(profitQuery.data?.netProfit, currencySymbol)}
               hint={
                 profitQuery.data
-                  ? `الربح الإجمالي − مصاريف ${formatMoney(profitQuery.data.expenses, currencySymbol)}`
+                  ? t("الربح الإجمالي − مصاريف {0}", [formatMoney(profitQuery.data.expenses, currencySymbol)])
                   : undefined
               }
               tone={profitQuery.data && Number(profitQuery.data.netProfit) < 0 ? 'negative' : 'positive'}
@@ -251,7 +246,7 @@ export default function ReportsPage() {
           <div className="grid gap-4 lg:grid-cols-3">
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle>كيف يتكوّن الربح</CardTitle>
+                <CardTitle>{t("كيف يتكوّن الربح")}</CardTitle>
               </CardHeader>
               <CardContent>
                 {profitQuery.isPending ? (
@@ -259,45 +254,45 @@ export default function ReportsPage() {
                 ) : profitQuery.data ? (
                   <dl className="divide-y divide-slate-100">
                     <ProfitRow
-                      label="المبيعات"
+                      label={t("المبيعات")}
                       value={profitQuery.data.grossSales}
                       currencySymbol={currencySymbol}
                       emphasis
                     />
                     {Number(profitQuery.data.salesReturns) > 0 ? (
                       <ProfitRow
-                        label="ناقص مرتجعات الزبائن"
+                        label={t("ناقص مرتجعات الزبائن")}
                         value={profitQuery.data.salesReturns}
                         currencySymbol={currencySymbol}
                         negative
                       />
                     ) : null}
                     <ProfitRow
-                      label="صافي المبيعات"
+                      label={t("صافي المبيعات")}
                       value={profitQuery.data.netSales}
                       currencySymbol={currencySymbol}
                       emphasis
                     />
                     <ProfitRow
-                      label="ناقص تكلفة البضاعة المباعة"
+                      label={t("ناقص تكلفة البضاعة المباعة")}
                       value={profitQuery.data.cogs}
                       currencySymbol={currencySymbol}
                       negative
                     />
                     <ProfitRow
-                      label="الربح الإجمالي"
+                      label={t("الربح الإجمالي")}
                       value={profitQuery.data.grossProfit}
                       currencySymbol={currencySymbol}
                       emphasis
                     />
                     <ProfitRow
-                      label="ناقص مصاريف التشغيل"
+                      label={t("ناقص مصاريف التشغيل")}
                       value={profitQuery.data.expenses}
                       currencySymbol={currencySymbol}
                       negative
                     />
                     <ProfitRow
-                      label="الربح الصافي"
+                      label={t("الربح الصافي")}
                       value={profitQuery.data.netProfit}
                       currencySymbol={currencySymbol}
                       emphasis
@@ -309,31 +304,26 @@ export default function ReportsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>النشاط</CardTitle>
+                <CardTitle>{t("النشاط")}</CardTitle>
               </CardHeader>
               <CardContent className="pt-0">
                 {profitQuery.isPending ? (
                   <LoadingBlock lines={4} />
                 ) : profitQuery.data ? (
                   <dl className="divide-y divide-slate-100">
-                    <SimpleRow label="المبيعات المسجّلة" value={formatNumber(profitQuery.data.saleCount)} />
-                    <SimpleRow label="المرتجعات المسجّلة" value={formatNumber(profitQuery.data.returnCount)} />
-                    <SimpleRow label="الوحدات المباعة (صافي)" value={formatNumber(profitQuery.data.unitsSold)} />
+                    <SimpleRow label={t("المبيعات المسجّلة")} value={formatNumber(profitQuery.data.saleCount)} />
+                    <SimpleRow label={t("المرتجعات المسجّلة")} value={formatNumber(profitQuery.data.returnCount)} />
+                    <SimpleRow label={t("الوحدات المباعة (صافي)")} value={formatNumber(profitQuery.data.unitsSold)} />
                     <SimpleRow
-                      label="متوسط البيع"
+                      label={t("متوسط البيع الإجمالي")}
                       value={
                         profitQuery.data.saleCount > 0
-                          ? formatMoney(
-                              (
-                                Number(profitQuery.data.grossSales) / profitQuery.data.saleCount
-                              ).toFixed(2),
-                              currencySymbol,
-                            )
+                          ? formatMoney(profitQuery.data.averageSaleValue, currencySymbol)
                           : '—'
                       }
                     />
                     <SimpleRow
-                      label="الهامش الصافي"
+                      label={t("الهامش الصافي")}
                       value={
                         profitQuery.data.hasSales
                           ? formatPercent(profitQuery.data.netMarginPercent)
@@ -357,49 +347,49 @@ export default function ReportsPage() {
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="إجمالي المبيعات"
+              label={t("إجمالي المبيعات")}
               value={money(salesQuery.data?.grossSales, currencySymbol)}
-              hint={salesQuery.data ? `${formatNumber(salesQuery.data.saleCount)} عملية بيع` : undefined}
+              hint={salesQuery.data ? countLabel('sales', salesQuery.data.saleCount) : undefined}
               isLoading={salesQuery.isPending}
             />
             <StatCard
-              label="المرتجعات"
+              label={t("المرتجعات")}
               value={money(salesQuery.data?.salesReturns, currencySymbol)}
               hint={
                 salesQuery.data
-                  ? `${formatNumber(salesQuery.data.returnCount)} مرتجع · ${formatNumber(salesQuery.data.unitsReturned)} وحدة`
+                  ? [countLabel('returns', salesQuery.data.returnCount), countLabel('units', salesQuery.data.unitsReturned)].join(' · ')
                   : undefined
               }
               isLoading={salesQuery.isPending}
             />
             <StatCard
-              label="صافي المبيعات"
+              label={t("صافي المبيعات")}
               value={money(salesQuery.data?.netSales, currencySymbol)}
-              hint={salesQuery.data ? `${formatNumber(salesQuery.data.unitsSold)} وحدة مباعة` : undefined}
+              hint={salesQuery.data ? t("الصافي · {0}", [countLabel('units', salesQuery.data.unitsSold)]) : undefined}
               isLoading={salesQuery.isPending}
             />
             <StatCard
-              label="متوسط البيع"
+              label={t("متوسط البيع الإجمالي")}
               value={money(salesQuery.data?.averageSaleValue, currencySymbol)}
-              hint="لكل عملية بيع مسجّلة"
+              hint={t("لكل عملية بيع مسجّلة")}
               isLoading={salesQuery.isPending}
             />
           </div>
 
           <Card>
             <CardHeader>
-              <CardTitle>المبيعات اليومية</CardTitle>
+              <CardTitle>{t("صافي المبيعات اليومية")}</CardTitle>
             </CardHeader>
             <CardContent>
               {salesQuery.isPending ? (
                 <Skeleton className="h-48 w-full" />
               ) : (
                 <SimpleBarChart
-                  label="المبيعات اليومية"
+                  label={t("صافي المبيعات اليومية")}
                   currencySymbol={currencySymbol}
                   points={(salesQuery.data?.daily ?? []).map((row) => ({
                     date: row.date,
-                    value: Number(row.sales),
+                    value: Number(row.sales) - Number(row.returns),
                   }))}
                 />
               )}
@@ -417,35 +407,35 @@ export default function ReportsPage() {
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="المشتريات"
+              label={t("إجمالي المشتريات قبل المرتجعات")}
               value={money(purchasesQuery.data?.totalPurchases, currencySymbol)}
               hint={
                 purchasesQuery.data
-                  ? `${formatNumber(purchasesQuery.data.purchaseCount)} عملية شراء`
+                  ? countLabel('purchases', purchasesQuery.data.purchaseCount)
                   : undefined
               }
               isLoading={purchasesQuery.isPending}
             />
             <StatCard
-              label="الوحدات المشتراة"
+              label={t("الوحدات المشتراة")}
               value={formatNumber(purchasesQuery.data?.unitsPurchased)}
-              hint="إجمالي الكمية المستلمة"
+              hint={t("إجمالي الكمية المستلمة")}
               isLoading={purchasesQuery.isPending}
             />
             <StatCard
-              label="المرتجعات إلى الموردين"
+              label={t("المرتجعات إلى الموردين")}
               value={money(purchasesQuery.data?.totalReturns, currencySymbol)}
               hint={
                 purchasesQuery.data
-                  ? `${formatNumber(purchasesQuery.data.returnCount)} مرتجع`
+                  ? countLabel('returns', purchasesQuery.data.returnCount)
                   : undefined
               }
               isLoading={purchasesQuery.isPending}
             />
             <StatCard
-              label="صافي المشتريات"
+              label={t("صافي المشتريات")}
               value={money(purchasesQuery.data?.netPurchases, currencySymbol)}
-              hint="النقد الذي بقي في المخزون"
+              hint={t("المشتريات ناقص مرتجعات المورّدين")}
               isLoading={purchasesQuery.isPending}
             />
           </div>
@@ -453,13 +443,13 @@ export default function ReportsPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>حسب المورّد</CardTitle>
+                <CardTitle>{t("إجمالي المشتريات حسب المورّد")}</CardTitle>
               </CardHeader>
               <CardContent className="px-0 pb-2">
                 {purchasesQuery.isPending ? (
                   <LoadingBlock lines={4} />
                 ) : (purchasesQuery.data?.bySupplier.length ?? 0) === 0 ? (
-                  <EmptyState title="لا مشتريات في هذه الفترة" className="py-8" />
+                  <EmptyState title={t("لا مشتريات في هذه الفترة")} className="py-8" />
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {purchasesQuery.data?.bySupplier.map((row) => (
@@ -470,8 +460,7 @@ export default function ReportsPage() {
                         <div className="min-w-0">
                           <p className="truncate text-sm text-slate-800">{row.supplierName}</p>
                           <p className="text-xs text-slate-500">
-                            {formatNumber(row.purchaseCount)} عملية شراء
-                          </p>
+                            {countLabel('purchases', row.purchaseCount)}</p>
                         </div>
                         <p className="shrink-0 text-sm font-medium tabular text-slate-900">
                           {formatMoney(row.total, currencySymbol)}
@@ -485,13 +474,13 @@ export default function ReportsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>حسب المنتج</CardTitle>
+                <CardTitle>{t("إجمالي المشتريات حسب المنتج")}</CardTitle>
               </CardHeader>
               <CardContent className="px-0 pb-2">
                 {purchasesQuery.isPending ? (
                   <LoadingBlock lines={4} />
                 ) : (purchasesQuery.data?.byProduct.length ?? 0) === 0 ? (
-                  <EmptyState title="لا مشتريات في هذه الفترة" className="py-8" />
+                  <EmptyState title={t("لا مشتريات في هذه الفترة")} className="py-8" />
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {purchasesQuery.data?.byProduct.map((row) => (
@@ -502,8 +491,7 @@ export default function ReportsPage() {
                         <div className="min-w-0">
                           <p className="truncate text-sm text-slate-800">{row.name}</p>
                           <p className="text-xs text-slate-500">
-                            {formatNumber(row.unitsPurchased)} {row.unit} مشتراة
-                          </p>
+                            {formatNumber(row.unitsPurchased)} {row.unit}{t("مشتراة")}</p>
                         </div>
                         <p className="shrink-0 text-sm font-medium tabular text-slate-900">
                           {formatMoney(row.total, currencySymbol)}
@@ -527,30 +515,30 @@ export default function ReportsPage() {
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
-              label="قيمة المخزون"
+              label={t("قيمة المخزون")}
               value={money(inventoryQuery.data?.inventoryValue, currencySymbol)}
-              hint="بالتكلفة — النقد المحتجز في المخزون"
+              hint={t("بالتكلفة — النقد المحتجز في المخزون")}
               isLoading={inventoryQuery.isPending}
             />
             <StatCard
-              label="قيمة البيع بالتجزئة"
+              label={t("قيمة البيع بالتجزئة")}
               value={money(inventoryQuery.data?.retailValue, currencySymbol)}
-              hint="إذا بيع كله بسعر الكتالوج"
+              hint={t("إذا بيع كله بسعر الكتالوج")}
               isLoading={inventoryQuery.isPending}
             />
             <StatCard
-              label="الربح الإجمالي المحتمل"
+              label={t("الربح الإجمالي المحتمل")}
               value={money(inventoryQuery.data?.potentialGrossProfit, currencySymbol)}
-              hint="قيمة البيع − قيمة التكلفة"
+              hint={t("قيمة البيع − قيمة التكلفة")}
               tone="positive"
               isLoading={inventoryQuery.isPending}
             />
             <StatCard
-              label="الوحدات المتوفرة"
+              label={t("الوحدات المتوفرة")}
               value={formatNumber(inventoryQuery.data?.totalUnits)}
               hint={
                 inventoryQuery.data
-                  ? `${formatNumber(inventoryQuery.data.activeProducts)} منتج فعّال`
+                  ? t("النشط · {0}", [countLabel('products', inventoryQuery.data.activeProducts)])
                   : undefined
               }
               isLoading={inventoryQuery.isPending}
@@ -560,7 +548,7 @@ export default function ReportsPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>مخزون منخفض</CardTitle>
+                <CardTitle>{t("مخزون منخفض")}</CardTitle>
                 <Badge tone={inventoryQuery.data?.lowStockCount ? 'warning' : 'neutral'}>
                   {formatNumber(inventoryQuery.data?.lowStockCount ?? 0)}
                 </Badge>
@@ -569,15 +557,15 @@ export default function ReportsPage() {
                 {inventoryQuery.isPending ? (
                   <LoadingBlock lines={4} />
                 ) : (inventoryQuery.data?.lowStock.length ?? 0) === 0 ? (
-                  <EmptyState title="لا شيء على وشك النفاد" className="py-8" />
+                  <EmptyState title={t("لا شيء على وشك النفاد")} className="py-8" />
                 ) : (
                   <TableScroll>
                     <Table>
                       <TableHead>
                         <TableRow>
-                          <TableHeaderCell>المنتج</TableHeaderCell>
-                          <TableHeaderCell numeric>المتوفر</TableHeaderCell>
-                          <TableHeaderCell numeric>النقص</TableHeaderCell>
+                          <TableHeaderCell>{t("المنتج")}</TableHeaderCell>
+                          <TableHeaderCell numeric>{t("المتوفر")}</TableHeaderCell>
+                          <TableHeaderCell numeric>{t("النقص")}</TableHeaderCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
@@ -609,7 +597,7 @@ export default function ReportsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>نفد من المخزون</CardTitle>
+                <CardTitle>{t("نفد من المخزون")}</CardTitle>
                 <Badge tone={inventoryQuery.data?.outOfStockCount ? 'danger' : 'neutral'}>
                   {formatNumber(inventoryQuery.data?.outOfStockCount ?? 0)}
                 </Badge>
@@ -618,14 +606,14 @@ export default function ReportsPage() {
                 {inventoryQuery.isPending ? (
                   <LoadingBlock lines={4} />
                 ) : (inventoryQuery.data?.outOfStock.length ?? 0) === 0 ? (
-                  <EmptyState title="كل الأصناف متوفرة" className="py-8" />
+                  <EmptyState title={t("كل الأصناف متوفرة")} className="py-8" />
                 ) : (
                   <ul className="divide-y divide-slate-100">
                     {inventoryQuery.data?.outOfStock.map((row) => (
                       <li key={row.id} className="px-5 py-3">
                         <p className="truncate text-sm text-slate-800">{row.name}</p>
                         <p className="text-xs text-slate-500">
-                          {row.sku ?? 'بدون رمز'} · إعادة الطلب عند {row.minimumStock}
+                          {row.sku ?? t("بدون رمز")}{t("· إعادة الطلب عند")}{row.minimumStock}
                         </p>
                       </li>
                     ))}
@@ -637,21 +625,21 @@ export default function ReportsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>حركات المخزون في هذه الفترة</CardTitle>
+              <CardTitle>{t("حركات المخزون في هذه الفترة")}</CardTitle>
             </CardHeader>
             <CardContent className="px-0 pb-2">
               {inventoryQuery.isPending ? (
                 <LoadingBlock lines={5} />
               ) : (inventoryQuery.data?.movementsByType.length ?? 0) === 0 ? (
-                <EmptyState title="لا حركات في هذه الفترة" className="py-8" />
+                <EmptyState title={t("لا حركات في هذه الفترة")} className="py-8" />
               ) : (
                 <TableScroll>
                   <Table>
                     <TableHead>
                       <TableRow>
-                        <TableHeaderCell>الحركة</TableHeaderCell>
-                        <TableHeaderCell numeric>عدد المرات</TableHeaderCell>
-                        <TableHeaderCell numeric>صافي الوحدات</TableHeaderCell>
+                        <TableHeaderCell>{t("الحركة")}</TableHeaderCell>
+                        <TableHeaderCell numeric>{t("عدد المرات")}</TableHeaderCell>
+                        <TableHeaderCell numeric>{t("صافي الوحدات")}</TableHeaderCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -659,7 +647,7 @@ export default function ReportsPage() {
                         <TableRow key={row.type}>
                           <TableCell>
                             <span className="text-sm text-slate-800">
-                              {MOVEMENT_LABELS[row.type].label}
+                              {t(MOVEMENT_LABELS[row.type].label)}
                             </span>
                           </TableCell>
                           <TableCell numeric>
@@ -692,19 +680,19 @@ export default function ReportsPage() {
 
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
-              label="إجمالي المصاريف"
+              label={t("إجمالي المصاريف")}
               value={money(expensesQuery.data?.totalExpenses, currencySymbol)}
-              hint="كل التصنيفات"
+              hint={t("كل التصنيفات")}
               isLoading={expensesQuery.isPending}
             />
             <StatCard
-              label="المصاريف المسجّلة"
+              label={t("المصاريف المسجّلة")}
               value={formatNumber(expensesQuery.data?.expenseCount)}
-              hint="قيود هذه الفترة"
+              hint={t("قيود هذه الفترة")}
               isLoading={expensesQuery.isPending}
             />
             <StatCard
-              label="أكبر تصنيف"
+              label={t("أكبر تصنيف")}
               value={expensesQuery.data?.byCategory[0]?.categoryName ?? '—'}
               hint={
                 expensesQuery.data?.byCategory[0]
@@ -718,21 +706,21 @@ export default function ReportsPage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>حسب التصنيف</CardTitle>
+                <CardTitle>{t("حسب التصنيف")}</CardTitle>
               </CardHeader>
               <CardContent className="px-0 pb-2">
                 {expensesQuery.isPending ? (
                   <LoadingBlock lines={5} />
                 ) : (expensesQuery.data?.byCategory.length ?? 0) === 0 ? (
-                  <EmptyState title="لا مصاريف في هذه الفترة" className="py-8" />
+                  <EmptyState title={t("لا مصاريف في هذه الفترة")} className="py-8" />
                 ) : (
                   <TableScroll>
                     <Table>
                       <TableHead>
                         <TableRow>
-                          <TableHeaderCell>التصنيف</TableHeaderCell>
-                          <TableHeaderCell numeric>عدد القيود</TableHeaderCell>
-                          <TableHeaderCell numeric>الإجمالي</TableHeaderCell>
+                          <TableHeaderCell>{t("التصنيف")}</TableHeaderCell>
+                          <TableHeaderCell numeric>{t("عدد القيود")}</TableHeaderCell>
+                          <TableHeaderCell numeric>{t("الإجمالي")}</TableHeaderCell>
                         </TableRow>
                       </TableHead>
                       <TableBody>
@@ -762,14 +750,14 @@ export default function ReportsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>المصاريف اليومية</CardTitle>
+                <CardTitle>{t("المصاريف اليومية")}</CardTitle>
               </CardHeader>
               <CardContent>
                 {expensesQuery.isPending ? (
                   <Skeleton className="h-48 w-full" />
                 ) : (
                   <SimpleBarChart
-                    label="المصاريف اليومية"
+                    label={t("المصاريف اليومية")}
                     currencySymbol={currencySymbol}
                     points={(expensesQuery.data?.daily ?? []).map((row) => ({
                       date: row.date,
@@ -785,10 +773,7 @@ export default function ReportsPage() {
 
       <p className="flex items-start gap-2 text-xs text-slate-500">
         <BarChart3 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>
-          يُحسب الربح من التكلفة المسجّلة على كل بند بيع، لا من التكلفة الحالية للمنتج. تغيير
-          سعر أو تكلفة اليوم لا يغيّر ما حقّقته عملية بيع قديمة.
-        </span>
+        <span>{t("يُحسب الربح من التكلفة المسجّلة على كل بند بيع، لا من التكلفة الحالية للمنتج. تغيير سعر أو تكلفة اليوم لا يغيّر ما حقّقته عملية بيع قديمة.")}</span>
       </p>
     </div>
   );

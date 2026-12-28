@@ -8,6 +8,8 @@ import * as React from 'react';
 import { StoreLogo } from '@/components/public/store-logo';
 import { Button } from '@/components/ui/button';
 import { useSettings } from '@/components/settings-provider';
+import { LanguageToggle } from '@/components/language-toggle';
+import { useTranslations } from '@/lib/i18n/client';
 import { whatsappLink, generalEnquiryMessage } from '@/lib/whatsapp';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +26,7 @@ import { cn } from '@/lib/utils';
  * contact far more often than they want a list of sections.
  */
 
+/** Labels are translation keys — render them through `t(...)`. */
 const NAV_LINKS = [
   { href: '/products', label: 'المنتجات' },
   { href: '/categories', label: 'التصنيفات' },
@@ -31,15 +34,18 @@ const NAV_LINKS = [
 ];
 
 export function SiteHeader() {
+  const { t } = useTranslations();
   const { settings, whatsappConfigured } = useSettings();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = React.useState(false);
 
   // Any navigation closes the drawer. Without this, tapping a link inside the menu
   // would leave it covering the page the customer just asked for.
-  React.useEffect(() => {
+  const [lastPath, setLastPath] = React.useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
     setMenuOpen(false);
-  }, [pathname]);
+  }
 
   React.useEffect(() => {
     if (!menuOpen) {
@@ -70,7 +76,7 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav className="ms-4 hidden items-center gap-1 md:flex" aria-label="التنقل الرئيسي">
+        <nav className="ms-4 hidden items-center gap-1 md:flex" aria-label={t('التنقل الرئيسي')}>
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
@@ -83,16 +89,18 @@ export function SiteHeader() {
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900',
               )}
             >
-              {link.label}
+              {t(link.label)}
             </Link>
           ))}
         </nav>
 
         <div className="ms-auto flex items-center gap-2">
+          <LanguageToggle />
+
           <Link
             href="/products"
             className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:hidden"
-            aria-label="ابحث عن منتجات"
+            aria-label={t('ابحث عن منتجات')}
           >
             <Search className="h-5 w-5" />
           </Link>
@@ -109,13 +117,13 @@ export function SiteHeader() {
 
           {whatsappConfigured ? (
             <a
-              href={whatsappLink(settings.whatsappNumber, generalEnquiryMessage(settings.storeName))}
+              href={whatsappLink(settings.whatsappNumber, generalEnquiryMessage(t, settings.storeName))}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden h-10 items-center gap-2 rounded-lg bg-whatsapp px-3.5 text-sm font-medium text-white transition-colors hover:bg-whatsapp-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-whatsapp focus-visible:ring-offset-2 sm:flex"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              واتساب
+              {t('واتساب')}
             </a>
           ) : null}
 
@@ -125,7 +133,7 @@ export function SiteHeader() {
             className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 md:hidden"
             aria-expanded={menuOpen}
             aria-controls="public-mobile-menu"
-            aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
+            aria-label={menuOpen ? t('إغلاق القائمة') : t('فتح القائمة')}
           >
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -137,7 +145,7 @@ export function SiteHeader() {
           id="public-mobile-menu"
           className="border-t border-slate-100 bg-white md:hidden"
         >
-          <nav className="mx-auto max-w-7xl px-4 py-3 sm:px-6" aria-label="قائمة الجوال">
+          <nav className="mx-auto max-w-7xl px-4 py-3 sm:px-6" aria-label={t('قائمة الجوال')}>
             <ul className="space-y-1">
               {NAV_LINKS.map((link) => (
                 <li key={link.href}>
@@ -150,7 +158,7 @@ export function SiteHeader() {
                         : 'text-slate-700 hover:bg-slate-50',
                     )}
                   >
-                    {link.label}
+                    {t(link.label)}
                   </Link>
                 </li>
               ))}
@@ -177,12 +185,12 @@ export function SiteHeader() {
                   <a
                     href={whatsappLink(
                       settings.whatsappNumber,
-                      generalEnquiryMessage(settings.storeName),
+                      generalEnquiryMessage(t, settings.storeName),
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    راسلنا على واتساب
+                    {t('راسلنا على واتساب')}
                   </a>
                 </Button>
               ) : null}

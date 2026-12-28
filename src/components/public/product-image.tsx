@@ -1,7 +1,10 @@
+'use client';
+
 import Image from 'next/image';
 
 import { IMAGE_OPTIMISER_HOSTS } from '@/lib/env';
 import { cn } from '@/lib/utils';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * A product photograph.
@@ -18,7 +21,7 @@ import { cn } from '@/lib/utils';
  *   • Cloudinary, or an explicitly allow-listed host → `next/image`, which resizes
  *     and serves AVIF/WebP. This is the path nearly every image takes, and it is
  *     what keeps the catalogue fast on a phone.
- *   • Any other host → a plain `<img>` with `loading="lazy"`. Slightly heavier, but
+ *   • Any other host → an unoptimized image with `loading="lazy"`. Slightly heavier, but
  *     it renders. Allowing `**` in the config instead would let any URL be fetched by
  *     the server, which is not a trade worth making for an edge case.
  *   • No image → a labelled placeholder. A grey rectangle teaches a customer nothing;
@@ -61,9 +64,10 @@ export function ProductImage({
 
   if (!hostIsOptimisable(src)) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- an unlisted host cannot
-      // be optimised by next/image; see the note at the top of this file.
-      <img
+      <Image
+        unoptimized
+        width={640}
+        height={640}
         src={src}
         alt={alt}
         loading={priority ? 'eager' : 'lazy'}
@@ -93,6 +97,7 @@ export function ProductImagePlaceholder({
   label?: string;
   className?: string;
 }) {
+  const { t } = useTranslations();
   return (
     <div
       className={cn(
@@ -101,7 +106,7 @@ export function ProductImagePlaceholder({
       )}
       aria-hidden={label ? undefined : true}
       role={label ? 'img' : undefined}
-      aria-label={label ? `${label} — لا تتوفر صورة` : undefined}
+      aria-label={label ? t("{0} — لا تتوفر صورة", [label]) : undefined}
     >
       <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7" aria-hidden="true">
         <path

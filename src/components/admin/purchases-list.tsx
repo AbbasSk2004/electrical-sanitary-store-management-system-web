@@ -21,8 +21,9 @@ import {
   TableScroll,
 } from '@/components/ui/table';
 import { adminApi } from '@/lib/api/admin';
-import { resolvePreset } from '@/lib/dates';
-import { dateInputToInstant, formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { useListDates } from '@/lib/use-list-dates';
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * The purchasing list, shared by `/admin/purchases` and `/admin/purchases/returns`.
@@ -32,18 +33,13 @@ import { dateInputToInstant, formatDate, formatMoney, formatNumber } from '@/lib
  * endpoint and which columns carry meaning.
  */
 export function PurchasesListPage({ mode = 'purchases' }: { mode?: 'purchases' | 'returns' }) {
+  const { t } = useTranslations();
   const { currencySymbol } = useSettings();
   const isReturns = mode === 'returns';
 
-  const [from, setFrom] = React.useState(resolvePreset('last30').from.slice(0, 10));
-  const [to, setTo] = React.useState(new Date().toISOString().slice(0, 10));
+  const { from, to, setFrom, setTo, range } = useListDates('last30');
   const [supplierId, setSupplierId] = React.useState('');
   const [page, setPage] = React.useState(1);
-
-  const range = {
-    from: dateInputToInstant(from, 'start'),
-    to: dateInputToInstant(to, 'end'),
-  };
 
   const suppliersQuery = useQuery({
     queryKey: ['admin', 'suppliers', 'options'],
@@ -80,24 +76,24 @@ export function PurchasesListPage({ mode = 'purchases' }: { mode?: 'purchases' |
   return (
     <div className="space-y-5">
       <PageHeader
-        title={isReturns ? 'مرتجعات المشتريات' : 'المشتريات'}
+        title={isReturns ? t("مرتجعات المشتريات") : t("المشتريات")}
         description={
           isReturns
-            ? 'بضاعة أُعيدت إلى المورّد. ينخفض المخزون بالتكلفة المدفوعة أصلاً.'
-            : 'بضاعة دخلت المخزون. كل عملية شراء تعيد حساب متوسط التكلفة المرجّح لما تبيعه.'
+            ? t("بضاعة أُعيدت إلى المورّد. ينخفض المخزون بالتكلفة المدفوعة أصلاً.")
+            : t("بضاعة دخلت المخزون. كل عملية شراء تعيد حساب متوسط التكلفة المرجّح لما تبيعه.")
         }
         actions={
           isReturns ? (
             <Button asChild variant="secondary" icon={<Truck className="h-4 w-4" />}>
-              <Link href="/admin/purchases">كل المشتريات</Link>
+              <Link href="/admin/purchases">{t("كل المشتريات")}</Link>
             </Button>
           ) : (
             <>
               <Button asChild variant="secondary" icon={<RotateCcw className="h-4 w-4" />}>
-                <Link href="/admin/purchases/returns">المرتجعات</Link>
+                <Link href="/admin/purchases/returns">{t("المرتجعات")}</Link>
               </Button>
               <Button asChild icon={<Plus className="h-4 w-4" />}>
-                <Link href="/admin/purchases/new">تسجيل عملية شراء</Link>
+                <Link href="/admin/purchases/new">{t("تسجيل عملية شراء")}</Link>
               </Button>
             </>
           )
@@ -106,9 +102,7 @@ export function PurchasesListPage({ mode = 'purchases' }: { mode?: 'purchases' |
 
       <Card>
         <div className="flex flex-wrap items-end gap-2 border-b border-slate-100 px-5 py-3">
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-            من
-            <Input
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("من تاريخ")}<Input
               type="date"
               value={from}
               max={to}
@@ -120,9 +114,7 @@ export function PurchasesListPage({ mode = 'purchases' }: { mode?: 'purchases' |
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-            إلى
-            <Input
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("إلى تاريخ")}<Input
               type="date"
               value={to}
               min={from}
@@ -134,9 +126,7 @@ export function PurchasesListPage({ mode = 'purchases' }: { mode?: 'purchases' |
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-            المورّد
-            <NativeSelect
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("المورّد")}<NativeSelect
               value={supplierId}
               onChange={(event) => {
                 setSupplierId(event.target.value);
@@ -144,7 +134,7 @@ export function PurchasesListPage({ mode = 'purchases' }: { mode?: 'purchases' |
               }}
               className="w-52"
             >
-              <option value="">كل الموردين</option>
+              <option value="">{t("كل الموردين")}</option>
               {suppliersQuery.data?.map((supplier) => (
                 <option key={supplier.id} value={supplier.id}>
                   {supplier.name}
@@ -163,13 +153,13 @@ export function PurchasesListPage({ mode = 'purchases' }: { mode?: 'purchases' |
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>التاريخ</TableHeaderCell>
-                  <TableHeaderCell>المورّد</TableHeaderCell>
+                  <TableHeaderCell>{t("التاريخ")}</TableHeaderCell>
+                  <TableHeaderCell>{t("المورّد")}</TableHeaderCell>
                   <TableHeaderCell className="hidden md:table-cell">
-                    {isReturns ? 'السبب' : 'ملاحظة'}
+                    {isReturns ? t("السبب") : t("ملاحظة")}
                   </TableHeaderCell>
-                  <TableHeaderCell numeric>الوحدات</TableHeaderCell>
-                  <TableHeaderCell numeric>الإجمالي</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("الوحدات")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("الإجمالي")}</TableHeaderCell>
                 </TableRow>
               </TableHead>
 
@@ -181,18 +171,18 @@ export function PurchasesListPage({ mode = 'purchases' }: { mode?: 'purchases' |
                     colSpan={5}
                     title={
                       isReturns
-                        ? 'لا مرتجعات مشتريات في هذه الفترة'
-                        : 'لا مشتريات في هذه الفترة'
+                        ? t("لا مرتجعات مشتريات في هذه الفترة")
+                        : t("لا مشتريات في هذه الفترة")
                     }
                     description={
                       isReturns
-                        ? 'المرتجعات إلى المورّد تظهر هنا.'
-                        : 'وسّع نطاق التاريخ، أو سجّل عملية شراء.'
+                        ? t("المرتجعات إلى المورّد تظهر هنا.")
+                        : t("وسّع نطاق التاريخ، أو سجّل عملية شراء.")
                     }
                     action={
                       isReturns ? undefined : (
                         <Button asChild size="sm">
-                          <Link href="/admin/purchases/new">تسجيل عملية شراء</Link>
+                          <Link href="/admin/purchases/new">{t("تسجيل عملية شراء")}</Link>
                         </Button>
                       )
                     }
@@ -201,7 +191,7 @@ export function PurchasesListPage({ mode = 'purchases' }: { mode?: 'purchases' |
                   query.data?.items.map((row) => {
                     const isReturnRow = 'reason' in row;
                     const date = isReturnRow ? row.returnDate : row.purchaseDate;
-                    const supplier = row.supplier?.name ?? 'مورّد غير معروف';
+                    const supplier = row.supplier?.name ?? t("مورّد غير معروف");
                     const detail =
                       isReturnRow
                         ? row.reason

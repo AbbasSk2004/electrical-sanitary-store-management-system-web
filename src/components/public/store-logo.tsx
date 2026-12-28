@@ -1,18 +1,17 @@
 import Image from 'next/image';
 
+import { BrandMark } from '@/components/brand-mark';
 import { IMAGE_OPTIMISER_HOSTS } from '@/lib/env';
 
 /**
- * The shop's logo, or a monogram when none is set.
+ * The shop's logo, or the application's own storefront mark when none is set.
  *
  * A missing logo must not leave a hole in the header: a store that has just been set
- * up would show an empty box until the owner uploaded one. The monogram uses the
- * first letter of the store name, which is recognisable and, unlike a generic
- * placeholder icon, specific to this shop.
+ * up would show an empty box until the owner uploaded one. The fallback is the original
+ * brand mark (see `BrandMark`), never a letter monogram.
  */
 export function StoreLogo({
   logoUrl,
-  storeName,
   size = 34,
 }: {
   logoUrl: string;
@@ -52,13 +51,5 @@ export function StoreLogo({
     );
   }
 
-  return (
-    <span
-      className="flex shrink-0 items-center justify-center rounded-lg bg-slate-900 text-sm font-semibold text-white"
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    >
-      {storeName.trim().charAt(0) || 'م'}
-    </span>
-  );
+  return <BrandMark size={size} />;
 }

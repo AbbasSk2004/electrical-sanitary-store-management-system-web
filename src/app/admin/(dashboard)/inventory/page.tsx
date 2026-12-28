@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/table';
 import { adminApi } from '@/lib/api/admin';
 import { formatMoney, formatNumber } from '@/lib/format';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Current stock.
@@ -44,6 +45,7 @@ import { formatMoney, formatNumber } from '@/lib/format';
  * stock?" actually means — and the summary card says so explicitly.
  */
 export default function InventoryPage() {
+  const { t, countLabel } = useTranslations();
   const { currencySymbol } = useSettings();
 
   const [search, setSearch] = React.useState('');
@@ -75,15 +77,15 @@ export default function InventoryPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="المخزون"
-        description="ما هو على الرف الآن. كل كمية هنا يمكن ردّها إلى عملية الشراء أو البيع أو التسوية التي أنتجتها."
+        title={t("المخزون")}
+        description={t("ما هو على الرف الآن. كل كمية هنا يمكن ردّها إلى عملية الشراء أو البيع أو التسوية التي أنتجتها.")}
         actions={
           <>
             <Button asChild variant="secondary" icon={<History className="h-4 w-4" />}>
-              <Link href="/admin/inventory/adjustments">تسويات المخزون</Link>
+              <Link href="/admin/inventory/adjustments">{t("تسويات المخزون")}</Link>
             </Button>
             <Button asChild icon={<Plus className="h-4 w-4" />}>
-              <Link href="/admin/inventory/adjustments">تسجيل جرد</Link>
+              <Link href="/admin/inventory/adjustments">{t("تسجيل جرد")}</Link>
             </Button>
           </>
         }
@@ -92,28 +94,28 @@ export default function InventoryPage() {
       {/* ── Summary ───────────────────────────────────────────────────────── */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
-          label="قيمة المخزون"
+          label={t("قيمة المخزون")}
           value={summary ? formatMoney(summary.inventoryValue, currencySymbol) : undefined}
-          hint="بالتكلفة — النقد المحتجز في المخزون"
+          hint={t("بالتكلفة — النقد المحتجز في المخزون")}
           isLoading={summaryQuery.isPending}
         />
         <SummaryCard
-          label="المنتجات"
+          label={t("المنتجات")}
           value={summary ? formatNumber(summary.totalProducts) : undefined}
-          hint={summary ? `${formatNumber(summary.totalUnits)} وحدة متوفرة` : undefined}
+          hint={summary ? t("المتاح · {0}", [countLabel('units', summary.totalUnits)]) : undefined}
           isLoading={summaryQuery.isPending}
         />
         <SummaryCard
-          label="مخزون منخفض"
+          label={t("مخزون منخفض")}
           value={summary ? formatNumber(summary.lowStockCount) : undefined}
-          hint="عند حد إعادة الطلب أو أقل"
+          hint={t("عند حد إعادة الطلب أو أقل")}
           tone={summary && summary.lowStockCount > 0 ? 'warning' : undefined}
           isLoading={summaryQuery.isPending}
         />
         <SummaryCard
-          label="نفد من المخزون"
+          label={t("نفد من المخزون")}
           value={summary ? formatNumber(summary.outOfStockCount) : undefined}
-          hint="لا يمكن بيعه حالياً"
+          hint={t("لا يمكن بيعه حالياً")}
           tone={summary && summary.outOfStockCount > 0 ? 'danger' : undefined}
           isLoading={summaryQuery.isPending}
         />
@@ -127,7 +129,7 @@ export default function InventoryPage() {
               setSearch(value);
               setPage(1);
             }}
-            placeholder="ابحث بالاسم أو الرمز أو العلامة…"
+            placeholder={t("ابحث بالاسم أو الرمز أو العلامة…")}
             className="sm:max-w-xs"
           />
 
@@ -138,13 +140,13 @@ export default function InventoryPage() {
                 setStockStatus(event.target.value);
                 setPage(1);
               }}
-              aria-label="تصفية حسب مستوى المخزون"
+              aria-label={t("تصفية حسب مستوى المخزون")}
               className="sm:w-44"
             >
-              <option value="">كل مستويات المخزون</option>
-              <option value="low_stock">مخزون منخفض</option>
-              <option value="out_of_stock">نفد من المخزون</option>
-              <option value="in_stock">متوفر</option>
+              <option value="">{t("كل مستويات المخزون")}</option>
+              <option value="low_stock">{t("مخزون منخفض")}</option>
+              <option value="out_of_stock">{t("نفد من المخزون")}</option>
+              <option value="in_stock">{t("متوفر")}</option>
             </NativeSelect>
 
             <NativeSelect
@@ -153,11 +155,11 @@ export default function InventoryPage() {
                 setIncludeInactive(event.target.value);
                 setPage(1);
               }}
-              aria-label="تضمين المنتجات غير الفعالة"
+              aria-label={t("تضمين المنتجات غير الفعالة")}
               className="sm:w-44"
             >
-              <option value="false">المنتجات الفعالة</option>
-              <option value="true">تضمين غير الفعالة</option>
+              <option value="false">{t("المنتجات الفعالة")}</option>
+              <option value="true">{t("تضمين غير الفعالة")}</option>
             </NativeSelect>
 
             {hasFilters ? (
@@ -169,9 +171,7 @@ export default function InventoryPage() {
                   setStockStatus('');
                   setPage(1);
                 }}
-              >
-                مسح
-              </Button>
+              >{t("مسح")}</Button>
             ) : null}
           </div>
         </ListToolbar>
@@ -185,17 +185,13 @@ export default function InventoryPage() {
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>المنتج</TableHeaderCell>
-                  <TableHeaderCell className="hidden md:table-cell">التصنيف</TableHeaderCell>
-                  <TableHeaderCell numeric>المتوفر</TableHeaderCell>
-                  <TableHeaderCell numeric className="hidden lg:table-cell">
-                    حد إعادة الطلب
-                  </TableHeaderCell>
-                  <TableHeaderCell numeric className="hidden lg:table-cell">
-                    القيمة بالتكلفة
-                  </TableHeaderCell>
+                  <TableHeaderCell>{t("المنتج")}</TableHeaderCell>
+                  <TableHeaderCell className="hidden md:table-cell">{t("التصنيف")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("المتوفر")}</TableHeaderCell>
+                  <TableHeaderCell numeric className="hidden lg:table-cell">{t("حد إعادة الطلب")}</TableHeaderCell>
+                  <TableHeaderCell numeric className="hidden lg:table-cell">{t("القيمة بالتكلفة")}</TableHeaderCell>
                   <TableHeaderCell className="w-24">
-                    <span className="sr-only">إجراءات</span>
+                    <span className="sr-only">{t("إجراءات")}</span>
                   </TableHeaderCell>
                 </TableRow>
               </TableHead>
@@ -206,16 +202,16 @@ export default function InventoryPage() {
                 ) : (stock?.items.length ?? 0) === 0 ? (
                   <TableEmptyState
                     colSpan={6}
-                    title={hasFilters ? 'لا نتائج مطابقة' : 'لا منتجات بعد'}
+                    title={hasFilters ? t("لا نتائج مطابقة") : t("لا منتجات بعد")}
                     description={
                       hasFilters
-                        ? 'جرّب بحثاً أو تصفية أخرى.'
-                        : 'أضف منتجات لتبدأ تتبّع المخزون.'
+                        ? t("جرّب بحثاً أو تصفية أخرى.")
+                        : t("أضف منتجات لتبدأ تتبّع المخزون.")
                     }
                     action={
                       hasFilters ? undefined : (
                         <Button asChild size="sm">
-                          <Link href="/admin/products/new">إضافة منتج</Link>
+                          <Link href="/admin/products/new">{t("إضافة منتج")}</Link>
                         </Button>
                       )
                     }
@@ -232,8 +228,8 @@ export default function InventoryPage() {
                             {item.name}
                           </Link>
                           <p className="truncate text-xs text-slate-500">
-                            {item.sku ?? 'بدون رمز'}
-                            {item.isActive ? '' : ' · غير فعّال'}
+                            {item.sku ?? t("بدون رمز")}
+                            {item.isActive ? '' : t(" · غير فعّال")}
                           </p>
                         </div>
                       </TableCell>
@@ -273,9 +269,7 @@ export default function InventoryPage() {
 
                       <TableCell>
                         <Button asChild variant="secondary" size="sm">
-                          <Link href={`/admin/inventory/adjustments?productId=${item.id}`}>
-                            جرد
-                          </Link>
+                          <Link href={`/admin/inventory/adjustments?productId=${item.id}`}>{t("جرد")}</Link>
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -293,10 +287,7 @@ export default function InventoryPage() {
 
       <div className="flex items-start gap-2 text-xs text-slate-500">
         <Warehouse className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <p>
-          لا يتغيّر المخزون إلا عبر شراء أو بيع أو مرتجع أو جرد مسجّل. تعديل المنتج لا يحرّك
-          أي كمية، لذا للأرقام هنا تفسير دائماً.
-        </p>
+        <p>{t("لا يتغيّر المخزون إلا عبر شراء أو بيع أو مرتجع أو جرد مسجّل. تعديل المنتج لا يحرّك أي كمية، لذا للأرقام هنا تفسير دائماً.")}</p>
       </div>
     </div>
   );

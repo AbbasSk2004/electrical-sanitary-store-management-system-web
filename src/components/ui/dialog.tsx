@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Modal dialog and side sheet, both built on Radix Dialog.
@@ -30,6 +31,7 @@ export function DialogContent({
   showClose = true,
   ...props
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { showClose?: boolean }) {
+  const { t } = useTranslations();
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
@@ -54,7 +56,7 @@ export function DialogContent({
             // left in a right-to-left document. A physical `right-4` would put it
             // where the title starts.
             className="absolute end-4 top-4 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-            aria-label="إغلاق"
+            aria-label={t("إغلاق")}
           >
             <X className="h-4 w-4" />
           </DialogPrimitive.Close>
@@ -142,6 +144,7 @@ export function SheetContent({
   showClose = true,
   ...props
 }: SheetContentProps) {
+  const { t } = useTranslations();
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px]" />
@@ -153,7 +156,7 @@ export function SheetContent({
         {showClose ? (
           <DialogPrimitive.Close
             className="absolute end-4 top-4 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-            aria-label="إغلاق"
+            aria-label={t("إغلاق")}
           >
             <X className="h-4 w-4" />
           </DialogPrimitive.Close>

@@ -1,6 +1,7 @@
 import type { PublicCategory } from '@/types/api';
 
 import { PUBLIC_CACHE_TAGS, PUBLIC_REVALIDATE_SECONDS } from '@/lib/cache/public-cache';
+import { getServerLocale } from '@/lib/i18n/server-locale';
 import { pathSegment, request } from '../api';
 
 /**
@@ -12,8 +13,9 @@ import { pathSegment, request } from '../api';
  * when a product moves between categories.
  */
 export const categoriesApi = {
-  list(): Promise<PublicCategory[]> {
+  async list(locale?: 'en' | 'ar'): Promise<PublicCategory[]> {
     return request<PublicCategory[]>('/api/public/categories', {
+      locale: locale ?? await getServerLocale(),
       next: {
         revalidate: PUBLIC_REVALIDATE_SECONDS.settings,
         tags: [PUBLIC_CACHE_TAGS.categories],
@@ -22,8 +24,9 @@ export const categoriesApi = {
   },
 
   /** `pathSegment` encodes the Arabic slug once — see its note in `../api`. */
-  get(slug: string): Promise<PublicCategory> {
+  async get(slug: string): Promise<PublicCategory> {
     return request<PublicCategory>(`/api/public/categories/${pathSegment(slug)}`, {
+      locale: await getServerLocale(),
       next: {
         revalidate: PUBLIC_REVALIDATE_SECONDS.settings,
         tags: [PUBLIC_CACHE_TAGS.categories],

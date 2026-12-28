@@ -4,6 +4,7 @@ import { AlertCircle, type LucideIcon } from 'lucide-react';
 import * as React from 'react';
 
 import { Badge, Card, CardContent, Dot } from '@/components/ui/card';
+import { useTranslations } from '@/lib/i18n/client';
 import { cn } from '@/lib/utils';
 import type { StockMovementType, StockStatus } from '@/types/api';
 
@@ -82,11 +83,12 @@ export function StockStatusBadge({
   quantity: number;
   showQuantity?: boolean;
 }) {
+  const { t } = useTranslations();
   if (status === 'out_of_stock') {
     return (
       <Badge tone="danger">
         <Dot className="bg-rose-500" />
-        نفد من المخزون
+        {t('نفد من المخزون')}
       </Badge>
     );
   }
@@ -95,7 +97,8 @@ export function StockStatusBadge({
     return (
       <Badge tone="warning">
         <Dot className="bg-amber-500" />
-        منخفض{showQuantity ? ` · ${quantity}` : ''}
+        {t('منخفض')}
+        {showQuantity ? ` · ${quantity}` : ''}
       </Badge>
     );
   }
@@ -103,14 +106,19 @@ export function StockStatusBadge({
   return (
     <Badge tone="success">
       <Dot className="bg-emerald-500" />
-      {showQuantity ? quantity : 'متوفر'}
+      {showQuantity ? quantity : t('متوفر')}
     </Badge>
   );
 }
 
 /** Active / inactive, used for products, categories and suppliers. */
 export function ActiveBadge({ isActive }: { isActive: boolean }) {
-  return isActive ? <Badge tone="success">فعّال</Badge> : <Badge tone="muted">غير فعّال</Badge>;
+  const { t } = useTranslations();
+  return isActive ? (
+    <Badge tone="success">{t('فعّال')}</Badge>
+  ) : (
+    <Badge tone="muted">{t('غير فعّال')}</Badge>
+  );
 }
 
 /**
@@ -118,8 +126,12 @@ export function ActiveBadge({ isActive }: { isActive: boolean }) {
  *
  * Exported so a screen that shows a movement type without the badge — the inventory
  * report groups by type — reads the same words instead of lower-casing the API's enum.
+ * The label is the translation key; render it through `t(...)`.
  */
-export const MOVEMENT_LABELS: Record<StockMovementType, { label: string; tone: 'success' | 'danger' | 'info' | 'neutral' }> = {
+export const MOVEMENT_LABELS: Record<
+  StockMovementType,
+  { label: string; tone: 'success' | 'danger' | 'info' | 'neutral' }
+> = {
   OPENING_STOCK: { label: 'رصيد افتتاحي', tone: 'info' },
   PURCHASE: { label: 'شراء', tone: 'success' },
   SALE: { label: 'بيع', tone: 'danger' },
@@ -130,8 +142,9 @@ export const MOVEMENT_LABELS: Record<StockMovementType, { label: string; tone: '
 };
 
 export function MovementTypeBadge({ type }: { type: StockMovementType }) {
+  const { t } = useTranslations();
   const { label, tone } = MOVEMENT_LABELS[type];
-  return <Badge tone={tone}>{label}</Badge>;
+  return <Badge tone={tone}>{t(label)}</Badge>;
 }
 
 /**

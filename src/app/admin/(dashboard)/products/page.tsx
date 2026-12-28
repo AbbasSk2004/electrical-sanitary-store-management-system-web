@@ -39,9 +39,11 @@ import {
   TableScroll,
 } from '@/components/ui/table';
 import { adminApi } from '@/lib/api/admin';
+import { invalidateStock } from '@/lib/api/admin/invalidate';
 import { ApiError } from '@/lib/api/api';
 import { formatMoney, formatNumber } from '@/lib/format';
 import type { ProductListItem } from '@/types/api';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Product list.
@@ -62,6 +64,7 @@ import type { ProductListItem } from '@/types/api';
  * that would fail — and says why in the confirmation when it is offered.
  */
 export default function ProductsPage() {
+  const { t } = useTranslations();
   const { currencySymbol } = useSettings();
   const queryClient = useQueryClient();
 
@@ -94,15 +97,13 @@ export default function ProductsPage() {
   });
 
   function invalidateProducts() {
-    void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin', 'inventory'] });
+    invalidateStock(queryClient);
   }
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => adminApi.products.remove(id),
     onSuccess: () => {
-      toast.success('تم حذف المنتج');
+      toast.success(t("تم حذف المنتج"));
       confirm.close();
       setPendingDelete(null);
       invalidateProducts();
@@ -111,7 +112,7 @@ export default function ProductsPage() {
       // Shown inside the dialog: the reason is usually a business rule, and it
       // belongs next to the button that triggered it.
       confirm.setError(
-        error instanceof ApiError ? error.message : 'تعذّر حذف المنتج.',
+        error instanceof ApiError ? error.message : t("تعذّر حذف المنتج."),
       );
     },
   });
@@ -120,11 +121,11 @@ export default function ProductsPage() {
     mutationFn: ({ id, isActive: next }: { id: string; isActive: boolean }) =>
       adminApi.products.update(id, { isActive: next }),
     onSuccess: (_data, variables) => {
-      toast.success(variables.isActive ? 'تم تفعيل المنتج' : 'تم تعطيل المنتج');
+      toast.success(variables.isActive ? t("تم تفعيل المنتج") : t("تم تعطيل المنتج"));
       invalidateProducts();
     },
     onError: (error) => {
-      toast.error(error instanceof ApiError ? error.message : 'تعذّر تحديث المنتج.');
+      toast.error(error instanceof ApiError ? error.message : t("تعذّر تحديث المنتج."));
     },
   });
 
@@ -134,11 +135,11 @@ export default function ProductsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="المنتجات"
-        description="كل ما تبيعه. يتغيّر المخزون عبر المشتريات والمبيعات والتسويات — لا عبر تعديل المنتج."
+        title={t("المنتجات")}
+        description={t("كل ما تبيعه. يتغيّر المخزون عبر المشتريات والمبيعات والتسويات — لا عبر تعديل المنتج.")}
         actions={
           <Button asChild icon={<Plus className="h-4 w-4" />}>
-            <Link href="/admin/products/new">إضافة منتج</Link>
+            <Link href="/admin/products/new">{t("إضافة منتج")}</Link>
           </Button>
         }
       />
@@ -151,7 +152,7 @@ export default function ProductsPage() {
               setSearch(value);
               setPage(1);
             }}
-            placeholder="ابحث بالاسم أو الرمز أو العلامة…"
+            placeholder={t("ابحث بالاسم أو الرمز أو العلامة…")}
             className="sm:max-w-xs"
           />
 
@@ -162,10 +163,10 @@ export default function ProductsPage() {
                 setCategoryId(event.target.value);
                 setPage(1);
               }}
-              aria-label="تصفية حسب التصنيف"
+              aria-label={t("تصفية حسب التصنيف")}
               className="sm:w-44"
             >
-              <option value="">كل التصنيفات</option>
+              <option value="">{t("كل التصنيفات")}</option>
               {categoriesQuery.data?.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
@@ -179,13 +180,13 @@ export default function ProductsPage() {
                 setStockStatus(event.target.value);
                 setPage(1);
               }}
-              aria-label="تصفية حسب المخزون"
+              aria-label={t("تصفية حسب المخزون")}
               className="sm:w-40"
             >
-              <option value="">كل حالات المخزون</option>
-              <option value="in_stock">متوفر</option>
-              <option value="low_stock">مخزون منخفض</option>
-              <option value="out_of_stock">نفد من المخزون</option>
+              <option value="">{t("كل حالات المخزون")}</option>
+              <option value="in_stock">{t("متوفر")}</option>
+              <option value="low_stock">{t("مخزون منخفض")}</option>
+              <option value="out_of_stock">{t("نفد من المخزون")}</option>
             </NativeSelect>
 
             <NativeSelect
@@ -194,12 +195,12 @@ export default function ProductsPage() {
                 setIsActive(event.target.value);
                 setPage(1);
               }}
-              aria-label="تصفية حسب الحالة"
+              aria-label={t("تصفية حسب الحالة")}
               className="sm:w-36"
             >
-              <option value="">كل الحالات</option>
-              <option value="true">الفعالة فقط</option>
-              <option value="false">غير الفعالة فقط</option>
+              <option value="">{t("كل الحالات")}</option>
+              <option value="true">{t("الفعالة فقط")}</option>
+              <option value="false">{t("غير الفعالة فقط")}</option>
             </NativeSelect>
 
             {hasFilters ? (
@@ -213,9 +214,7 @@ export default function ProductsPage() {
                   setStockStatus('');
                   setPage(1);
                 }}
-              >
-                مسح
-              </Button>
+              >{t("مسح")}</Button>
             ) : null}
           </div>
         </ListToolbar>
@@ -229,16 +228,14 @@ export default function ProductsPage() {
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>المنتج</TableHeaderCell>
-                  <TableHeaderCell className="hidden md:table-cell">التصنيف</TableHeaderCell>
-                  <TableHeaderCell numeric>المخزون</TableHeaderCell>
-                  <TableHeaderCell numeric className="hidden lg:table-cell">
-                    التكلفة
-                  </TableHeaderCell>
-                  <TableHeaderCell numeric>السعر</TableHeaderCell>
-                  <TableHeaderCell className="hidden md:table-cell">الحالة</TableHeaderCell>
+                  <TableHeaderCell>{t("المنتج")}</TableHeaderCell>
+                  <TableHeaderCell className="hidden md:table-cell">{t("التصنيف")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("المخزون")}</TableHeaderCell>
+                  <TableHeaderCell numeric className="hidden lg:table-cell">{t("التكلفة")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("السعر")}</TableHeaderCell>
+                  <TableHeaderCell className="hidden md:table-cell">{t("الحالة")}</TableHeaderCell>
                   <TableHeaderCell className="w-12">
-                    <span className="sr-only">إجراءات</span>
+                    <span className="sr-only">{t("إجراءات")}</span>
                   </TableHeaderCell>
                 </TableRow>
               </TableHead>
@@ -249,20 +246,18 @@ export default function ProductsPage() {
                 ) : (products?.items.length ?? 0) === 0 ? (
                   <TableEmptyState
                     colSpan={7}
-                    title={hasFilters ? 'لا منتجات مطابقة' : 'لا منتجات بعد'}
+                    title={hasFilters ? t("لا منتجات مطابقة") : t("لا منتجات بعد")}
                     description={
                       hasFilters
-                        ? 'جرّب بحثاً آخر أو امسح عوامل التصفية.'
-                        : 'أضف أول منتج لتبدأ بناء الكتالوج.'
+                        ? t("جرّب بحثاً آخر أو امسح عوامل التصفية.")
+                        : t("أضف أول منتج لتبدأ بناء الكتالوج.")
                     }
                     action={
                       hasFilters ? (
-                        <Button variant="secondary" size="sm" onClick={() => setSearch('')}>
-                          مسح البحث
-                        </Button>
+                        <Button variant="secondary" size="sm" onClick={() => setSearch('')}>{t("مسح البحث")}</Button>
                       ) : (
                         <Button asChild size="sm" icon={<Plus className="h-4 w-4" />}>
-                          <Link href="/admin/products/new">إضافة منتج</Link>
+                          <Link href="/admin/products/new">{t("إضافة منتج")}</Link>
                         </Button>
                       )
                     }
@@ -288,7 +283,7 @@ export default function ProductsPage() {
                               {product.name}
                             </Link>
                             <p className="truncate text-xs text-slate-500">
-                              {product.sku ?? 'بدون رمز'}
+                              {product.sku ?? t("بدون رمز")}
                               {product.brand ? ` · ${product.brand}` : ''}
                             </p>
                           </div>
@@ -331,10 +326,8 @@ export default function ProductsPage() {
                           {product.hasTransactions ? null : (
                             <span
                               className="text-[11px] text-slate-400"
-                              title="لا تشير أي عملية شراء أو بيع إلى هذا المنتج، لذا يمكن حذفه"
-                            >
-                              غير مستخدم
-                            </span>
+                              title={t("لا تشير أي عملية شراء أو بيع إلى هذا المنتج، لذا يمكن حذفه")}
+                            >{t("غير مستخدم")}</span>
                           )}
                         </div>
                       </TableCell>
@@ -345,7 +338,7 @@ export default function ProductsPage() {
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={`إجراءات ${product.name}`}
+                              aria-label={t("إجراءات {0}", [product.name])}
                             >
                               <MoreVertical className="h-4 w-4" />
                             </Button>
@@ -353,9 +346,7 @@ export default function ProductsPage() {
                           <DropdownMenuContent>
                             <DropdownMenuItem asChild>
                               <Link href={`/admin/products/${product.id}`}>
-                                <Pencil className="h-4 w-4" aria-hidden="true" />
-                                تعديل
-                              </Link>
+                                <Pencil className="h-4 w-4" aria-hidden="true" />{t("تعديل")}</Link>
                             </DropdownMenuItem>
 
                             <DropdownMenuItem
@@ -367,7 +358,7 @@ export default function ProductsPage() {
                               }
                             >
                               <Power className="h-4 w-4" aria-hidden="true" />
-                              {product.isActive ? 'تعطيل' : 'تفعيل'}
+                              {product.isActive ? t("تعطيل") : t("تفعيل")}
                             </DropdownMenuItem>
 
                             <DropdownMenuSeparator />
@@ -381,7 +372,7 @@ export default function ProductsPage() {
                               }}
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              {product.hasTransactions ? 'حذف (له سجل)' : 'حذف'}
+                              {product.hasTransactions ? t("حذف (له سجل)") : t("حذف")}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -405,11 +396,8 @@ export default function ProductsPage() {
 
       <div className="flex items-start gap-2 text-xs text-slate-500">
         <Package className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <p>
-          تعديل المنتج لا يغيّر مخزونه أبداً. لتصحيح كمية، استخدم{' '}
-          <Link href="/admin/inventory/adjustments" className="font-medium text-brand-700 hover:underline">
-            تسوية مخزون
-          </Link>
+        <p>{t("تعديل المنتج لا يغيّر مخزونه أبداً. لتصحيح كمية، استخدم")}{' '}
+          <Link href="/admin/inventory/adjustments" className="font-medium text-brand-700 hover:underline">{t("تسوية مخزون")}</Link>
           .
         </p>
       </div>
@@ -422,18 +410,12 @@ export default function ProductsPage() {
             setPendingDelete(null);
           }
         }}
-        title={pendingDelete ? `حذف «${pendingDelete.name}»؟` : 'حذف المنتج؟'}
+        title={pendingDelete ? t("حذف «{0}»؟", [pendingDelete.name]) : t("حذف المنتج؟")}
         description={
-          <>
-            يؤدي هذا إلى حذف المنتج وسجلّ مخزونه نهائياً. لا توجد له مشتريات ولا مبيعات،
-            ولهذا يُسمح بالحذف.
-            <br />
-            <br />
-            إن كان قد يعود إلى المتجر، عطّله بدلاً من حذفه — يختفي من واجهة المتجر ويحتفظ
-            بسجله.
-          </>
+          <>{t("يؤدي هذا إلى حذف المنتج وسجلّ مخزونه نهائياً. لا توجد له مشتريات ولا مبيعات، ولهذا يُسمح بالحذف.")}<br />
+            <br />{t("إن كان قد يعود إلى المتجر، عطّله بدلاً من حذفه — يختفي من واجهة المتجر ويحتفظ بسجله.")}</>
         }
-        confirmLabel="حذف المنتج"
+        confirmLabel={t("حذف المنتج")}
         isPending={deleteMutation.isPending}
         error={confirm.error}
         onConfirm={() => {

@@ -5,6 +5,7 @@ import type {
 } from '@/types/api';
 
 import { PUBLIC_CACHE_TAGS, PUBLIC_REVALIDATE_SECONDS } from '@/lib/cache/public-cache';
+import { getServerLocale } from '@/lib/i18n/server-locale';
 import { buildQuery, pathSegment, request } from '../api';
 
 /**
@@ -34,10 +35,11 @@ export interface PublicProductQuery {
 }
 
 export const productsApi = {
-  list(query: PublicProductQuery = {}): Promise<Paginated<PublicProductListItem>> {
+  async list(query: PublicProductQuery = {}): Promise<Paginated<PublicProductListItem>> {
     return request<Paginated<PublicProductListItem>>(
       `/api/public/products${buildQuery({ ...query })}`,
       {
+        locale: await getServerLocale(),
         next: {
           revalidate: PUBLIC_REVALIDATE_SECONDS.catalogue,
           tags: [PUBLIC_CACHE_TAGS.products],
@@ -47,8 +49,9 @@ export const productsApi = {
   },
 
   /** `pathSegment` encodes the Arabic slug once — see its note in `../api`. */
-  get(slug: string): Promise<PublicProductDetail> {
+  async get(slug: string): Promise<PublicProductDetail> {
     return request<PublicProductDetail>(`/api/public/products/${pathSegment(slug)}`, {
+      locale: await getServerLocale(),
       next: {
         revalidate: PUBLIC_REVALIDATE_SECONDS.catalogue,
         tags: [PUBLIC_CACHE_TAGS.products],
@@ -62,8 +65,9 @@ export const productsApi = {
    * Narrow on purpose: no prices, no stock, no images — just what a sitemap needs
    * and a `lastModified` the crawler can compare.
    */
-  sitemapEntries(): Promise<Array<{ slug: string; updatedAt: string }>> {
+  async sitemapEntries(): Promise<Array<{ slug: string; updatedAt: string }>> {
     return request<Array<{ slug: string; updatedAt: string }>>('/api/public/products/sitemap', {
+      locale: 'en',
       next: {
         revalidate: PUBLIC_REVALIDATE_SECONDS.sitemap,
         tags: [PUBLIC_CACHE_TAGS.products],

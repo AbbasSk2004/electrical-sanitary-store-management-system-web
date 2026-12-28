@@ -20,6 +20,7 @@ import { adminApi } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api/api';
 import { SESSION_QUERY_KEY } from '@/lib/auth/use-session';
 import type { AdminProfile } from '@/types/api';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * The owner's own profile — username and password.
@@ -54,44 +55,29 @@ export function ProfileDialog({
   profile: AdminProfile | undefined;
   onClose: () => void;
 }) {
+  const { t } = useTranslations();
   const queryClient = useQueryClient();
 
-  const [username, setUsername] = React.useState('');
+  const [username, setUsername] = React.useState(profile?.username ?? '');
   const [currentPassword, setCurrentPassword] = React.useState('');
   const [newPassword, setNewPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
 
-  React.useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    setUsername(profile?.username ?? '');
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setError(null);
-    setFieldErrors({});
-    // Keyed to the username *string*, not to the profile object: the session query
-    // refetches when the window regains focus, and a new object with the same
-    // username must not wipe what the owner is halfway through typing.
-  }, [open, profile?.username]);
-
   const saveMutation = useMutation({
     mutationFn: (body: { username?: string; currentPassword?: string; newPassword?: string }) =>
       adminApi.auth.updateProfile(body),
     onSuccess: (updated) => {
       queryClient.setQueryData(SESSION_QUERY_KEY, updated);
-      toast.success('تم حفظ بيانات الحساب');
+      toast.success(t("تم حفظ بيانات الحساب"));
       onClose();
     },
     onError: (caught) => {
       if (caught instanceof ApiError && caught.fieldErrors) {
         setFieldErrors(caught.fieldErrors);
       }
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر حفظ البيانات.');
+      setError(caught instanceof ApiError ? caught.message : t("تعذّر حفظ البيانات."));
     },
   });
 
@@ -105,17 +91,17 @@ export function ProfileDialog({
     setFieldErrors({});
 
     if (!hasChanges) {
-      setError('لا يوجد تغيير لحفظه.');
+      setError(t("لا يوجد تغيير لحفظه."));
       return;
     }
 
     if (changesPassword && currentPassword.length === 0) {
-      setFieldErrors({ currentPassword: ['أدخل كلمة المرور الحالية لتغييرها.'] });
+      setFieldErrors({ currentPassword: [t("أدخل كلمة المرور الحالية لتغييرها.")] });
       return;
     }
 
     if (changesPassword && newPassword !== confirmPassword) {
-      setFieldErrors({ confirmPassword: ['كلمتا المرور غير متطابقتين.'] });
+      setFieldErrors({ confirmPassword: [t("كلمتا المرور غير متطابقتين.")] });
       return;
     }
 
@@ -135,10 +121,8 @@ export function ProfileDialog({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>تعديل الملف الشخصي</DialogTitle>
-          <DialogDescription>
-            بيانات الدخول إلى لوحة التحكم. لا تظهر للزبائن ولا تؤثّر على المتجر.
-          </DialogDescription>
+          <DialogTitle>{t("تعديل الملف الشخصي")}</DialogTitle>
+          <DialogDescription>{t("بيانات الدخول إلى لوحة التحكم. لا تظهر للزبائن ولا تؤثّر على المتجر.")}</DialogDescription>
         </DialogHeader>
 
         <form
@@ -151,14 +135,14 @@ export function ProfileDialog({
         >
           {error ? <Alert tone="error">{error}</Alert> : null}
 
-          <FieldGroup title="الحساب">
+          <FieldGroup title={t("الحساب")}>
             <Field
-              label="اسم المستخدم"
+              label={t("اسم المستخدم")}
               htmlFor="profile-username"
               required
               error={fieldErrors.username?.[0]}
-              aside={profile ? `الحالي: ${profile.username}` : undefined}
-              hint="يُستخدم لتسجيل الدخول. يُقبل بالحروف الصغيرة وبدون فراغات في الأطراف."
+              aside={profile ? t("الحالي: {0}", [profile.username]) : undefined}
+              hint={t("يُستخدم لتسجيل الدخول. يُقبل بالحروف الصغيرة وبدون فراغات في الأطراف.")}
             >
               <Input
                 id="profile-username"
@@ -172,9 +156,9 @@ export function ProfileDialog({
             </Field>
           </FieldGroup>
 
-          <FieldGroup title="كلمة المرور" description="اتركها فارغة إن لم ترغب بتغييرها.">
+          <FieldGroup title={t("كلمة المرور")} description={t("اتركها فارغة إن لم ترغب بتغييرها.")}>
             <Field
-              label="كلمة المرور الحالية"
+              label={t("كلمة المرور الحالية")}
               htmlFor="profile-current-password"
               error={fieldErrors.currentPassword?.[0]}
             >
@@ -189,10 +173,10 @@ export function ProfileDialog({
             </Field>
 
             <Field
-              label="كلمة المرور الجديدة"
+              label={t("كلمة المرور الجديدة")}
               htmlFor="profile-new-password"
               error={fieldErrors.newPassword?.[0]}
-              hint="8 أحرف على الأقل. تُخزَّن مشفّرة ولا تُحفظ كنص صريح."
+              hint={t("8 أحرف على الأقل. تُخزَّن مشفّرة ولا تُحفظ كنص صريح.")}
             >
               <Input
                 id="profile-new-password"
@@ -205,7 +189,7 @@ export function ProfileDialog({
             </Field>
 
             <Field
-              label="تأكيد كلمة المرور الجديدة"
+              label={t("تأكيد كلمة المرور الجديدة")}
               htmlFor="profile-confirm-password"
               error={fieldErrors.confirmPassword?.[0]}
             >
@@ -226,12 +210,8 @@ export function ProfileDialog({
               variant="secondary"
               onClick={onClose}
               disabled={saveMutation.isPending}
-            >
-              إلغاء
-            </Button>
-            <Button type="submit" isLoading={saveMutation.isPending}>
-              حفظ التعديلات
-            </Button>
+            >{t("إلغاء")}</Button>
+            <Button type="submit" isLoading={saveMutation.isPending}>{t("حفظ التعديلات")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

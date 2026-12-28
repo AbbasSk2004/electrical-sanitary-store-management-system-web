@@ -1,4 +1,5 @@
 import { formatMoney } from './format';
+import type { Translator } from './i18n';
 
 /**
  * WhatsApp ordering.
@@ -51,12 +52,12 @@ export interface ProductEnquiryInput {
  *     رمز المنتج: SCH-16A-1P
  *     السعر: $7.50
  */
-export function productEnquiryMessage(input: ProductEnquiryInput): string {
+export function productEnquiryMessage(t: Translator, input: ProductEnquiryInput): string {
   const lines = [
-    'مرحباً، أود الاستفسار عن:',
+    t('مرحباً، أود الاستفسار عن:'),
     input.name,
-    ...(input.sku ? [`رمز المنتج: ${input.sku}`] : []),
-    `السعر: ${formatMoney(input.sellingPrice, input.currencySymbol)}`,
+    ...(input.sku ? [t('رمز المنتج: {0}', [input.sku])] : []),
+    t('السعر: {0}', [formatMoney(input.sellingPrice, input.currencySymbol)]),
     ...(input.productUrl ? ['', input.productUrl] : []),
   ];
 
@@ -64,8 +65,8 @@ export function productEnquiryMessage(input: ProductEnquiryInput): string {
 }
 
 /** A general enquiry, for the contact page and the header. */
-export function generalEnquiryMessage(storeName: string): string {
-  return `مرحباً ${storeName}، أود الاستفسار عن منتج.`;
+export function generalEnquiryMessage(t: Translator, storeName: string): string {
+  return t('مرحباً {0}، أود الاستفسار عن منتج.', [storeName]);
 }
 
 /**
@@ -75,15 +76,16 @@ export function generalEnquiryMessage(storeName: string): string {
  * "ask about something not listed" case, which every hardware shop has.
  */
 export function multiProductEnquiryMessage(
+  t: Translator,
   storeName: string,
   products: Array<{ name: string; sku: string | null }>,
 ): string {
   if (products.length === 0) {
-    return generalEnquiryMessage(storeName);
+    return generalEnquiryMessage(t, storeName);
   }
 
   return [
-    `مرحباً ${storeName}، أود الاستفسار عن هذه المنتجات:`,
+    t('مرحباً {0}، أود الاستفسار عن هذه المنتجات:', [storeName]),
     ...products.map((product) => (product.sku ? `- ${product.name} (${product.sku})` : `- ${product.name}`)),
   ].join('\n');
 }

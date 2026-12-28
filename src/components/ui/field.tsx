@@ -4,6 +4,7 @@ import { AlertCircle } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Form field scaffolding.
@@ -130,6 +131,7 @@ export function FieldGroup({
  * no field) is shown here so it is never swallowed.
  */
 export function FormErrorSummary({ messages }: { messages: string[] }) {
+  const { t } = useTranslations();
   if (messages.length === 0) {
     return null;
   }
@@ -137,7 +139,7 @@ export function FormErrorSummary({ messages }: { messages: string[] }) {
   return (
     <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3">
       <p className="text-sm font-medium text-rose-900">
-        {messages.length === 1 ? 'تعذّر الحفظ' : 'تعذّر حفظ هذه الحقول'}
+        {messages.length === 1 ? t("تعذّر الحفظ") : t("تعذّر حفظ هذه الحقول")}
       </p>
       <ul className="mt-1.5 space-y-1 text-sm text-rose-800">
         {messages.map((message) => (

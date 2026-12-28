@@ -5,6 +5,7 @@ import { CatalogueFilters } from '@/components/public/catalogue-filters';
 import { ProductCard } from '@/components/public/product-card';
 import { EmptyState } from '@/components/ui/feedback';
 import type { Paginated, PublicCategory, PublicProductListItem } from '@/types/api';
+import { getServerTranslations } from '@/lib/i18n/server-locale';
 
 /**
  * The catalogue browser, shared by `/products` and `/categories/[slug]`.
@@ -46,7 +47,7 @@ function buildPageHref(
   return query ? `${action}?${query}` : action;
 }
 
-export function CatalogueBrowser({
+export async function CatalogueBrowser({
   action,
   products,
   categories,
@@ -54,9 +55,12 @@ export function CatalogueBrowser({
   whatsappNumber,
   current,
   hideCategoryFilter = false,
-  emptyTitle = 'لا نتائج مطابقة',
-  emptyDescription = 'جرّب كلمة أخرى، أو امسح عوامل التصفية لعرض كل ما هو متوفر.',
+  emptyTitle: providedEmptyTitle,
+  emptyDescription: providedEmptyDescription,
 }: CatalogueBrowserProps) {
+  const { t, countLabel } = await getServerTranslations();
+  const emptyTitle = providedEmptyTitle ?? t("لا نتائج مطابقة");
+  const emptyDescription = providedEmptyDescription ?? t("جرّب كلمة أخرى، أو امسح عوامل التصفية لعرض كل ما هو متوفر.");
   const { meta } = products;
   const first = meta.total === 0 ? 0 : (meta.page - 1) * meta.pageSize + 1;
   const last = Math.min(meta.page * meta.pageSize, meta.total);
@@ -71,11 +75,7 @@ export function CatalogueBrowser({
         summary={
           meta.total > 0 ? (
             <span>
-              عرض{' '}
-              <span className="font-medium tabular text-slate-700">
-                {first}–{last}
-              </span>{' '}
-              من <span className="font-medium tabular text-slate-700">{meta.total}</span> منتج
+              {t('عرض {0}–{1} من {2}', [first, last, countLabel('products', meta.total)])}
             </span>
           ) : null
         }
@@ -92,9 +92,7 @@ export function CatalogueBrowser({
                 <Link
                   href={action}
                   className="text-sm font-medium text-brand-700 underline-offset-4 hover:underline"
-                >
-                  عرض كل المنتجات
-                </Link>
+                >{t("عرض كل المنتجات")}</Link>
               ) : null
             }
           />
@@ -116,24 +114,20 @@ export function CatalogueBrowser({
           {meta.totalPages > 1 ? (
             <nav
               className="flex items-center justify-center gap-2 pt-2"
-              aria-label="صفحات الكتالوج"
+              aria-label={t("صفحات الكتالوج")}
             >
               {meta.hasPreviousPage ? (
                 <Link
                   href={buildPageHref(action, current, meta.page - 1)}
                   className="flex h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
                   rel="prev"
-                >
-                  السابق
-                </Link>
+                >{t("السابق")}</Link>
               ) : (
-                <span className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-4 text-sm text-slate-400">
-                  السابق
-                </span>
+                <span className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-4 text-sm text-slate-400">{t("السابق")}</span>
               )}
 
               <span className="px-2 text-sm text-slate-500 tabular">
-                صفحة {meta.page} من {meta.totalPages}
+                {t('صفحة {0} من {1}', [meta.page, meta.totalPages])}
               </span>
 
               {meta.hasNextPage ? (
@@ -141,13 +135,9 @@ export function CatalogueBrowser({
                   href={buildPageHref(action, current, meta.page + 1)}
                   className="flex h-10 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
                   rel="next"
-                >
-                  التالي
-                </Link>
+                >{t("التالي")}</Link>
               ) : (
-                <span className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-4 text-sm text-slate-400">
-                  التالي
-                </span>
+                <span className="flex h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-4 text-sm text-slate-400">{t("التالي")}</span>
               )}
             </nav>
           ) : null}

@@ -37,9 +37,17 @@ export const expensesApi = {
     return request('/api/admin/expenses/categories', { authenticated: true });
   },
 
-  createCategory(body: { name: string }): Promise<ExpenseCategory> {
+  createCategory(body: { name: string; nameAr?: string }): Promise<ExpenseCategory> {
     return request('/api/admin/expenses/categories', {
       method: 'POST',
+      body,
+      authenticated: true,
+    });
+  },
+
+  updateCategory(id: string, body: { name: string; nameAr: string }): Promise<ExpenseCategory> {
+    return request(`/api/admin/expenses/categories/${id}`, {
+      method: 'PATCH',
       body,
       authenticated: true,
     });

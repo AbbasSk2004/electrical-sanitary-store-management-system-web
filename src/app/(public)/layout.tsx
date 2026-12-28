@@ -6,6 +6,7 @@ import { SiteHeader } from '@/components/public/site-header';
 import { SettingsProvider } from '@/components/settings-provider';
 import { settingsApi } from '@/lib/api/public';
 import { getFaviconUrl, getSocialImageUrl } from '@/lib/logo-url';
+import { getServerTranslations } from '@/lib/i18n/server-locale';
 
 /**
  * The storefront shell.
@@ -32,6 +33,7 @@ import { getFaviconUrl, getSocialImageUrl } from '@/lib/logo-url';
  * on the database.
  */
 export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations();
   const settings = await settingsApi.get();
 
   const title = settings.tagline
@@ -52,10 +54,12 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description:
       settings.description ||
-      `تصفّح كتالوج المنتجات في ${settings.storeName} واطلب عبر واتساب.`,
+      t("تصفّح كتالوج المنتجات في {0} واطلب عبر واتساب.", [settings.storeName]),
     // The logo the owner set, in the browser tab and on a saved-to-home-screen icon.
     // Deliberately not a file under `app/`: a file convention takes this slot from the
     // metadata field and freezes it at build time, which is the bug this replaces.
+    // With no uploaded logo the tab falls back to the app's own original storefront
+    // mark (`app/icon.svg`).
     icons: iconUrl
       ? {
           icon: [{ url: iconUrl, type: 'image/png', sizes: '64x64' }],
@@ -88,6 +92,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
+  const { t } = await getServerTranslations();
   const settings = await settingsApi.get();
 
   return (
@@ -97,9 +102,7 @@ export default async function PublicLayout({ children }: { children: React.React
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:start-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg"
-        >
-          تخطَّ إلى المحتوى
-        </a>
+        >{t("تخطَّ إلى المحتوى")}</a>
 
         <SiteHeader />
 

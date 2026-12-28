@@ -1,6 +1,7 @@
 import type { PublicStoreSettings } from '@/types/api';
 
 import { PUBLIC_CACHE_TAGS, PUBLIC_REVALIDATE_SECONDS } from '@/lib/cache/public-cache';
+import { getServerLocale } from '@/lib/i18n/server-locale';
 import { request } from '../api';
 
 /**
@@ -12,8 +13,9 @@ import { request } from '../api';
  * saving the form is what expires it early (see `lib/cache/public-cache.ts`).
  */
 export const settingsApi = {
-  get(): Promise<PublicStoreSettings> {
+  async get(): Promise<PublicStoreSettings> {
     return request<PublicStoreSettings>('/api/public/settings', {
+      locale: await getServerLocale(),
       next: {
         revalidate: PUBLIC_REVALIDATE_SECONDS.settings,
         tags: [PUBLIC_CACHE_TAGS.settings],

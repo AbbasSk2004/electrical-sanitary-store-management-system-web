@@ -2,9 +2,10 @@
 
 import * as React from 'react';
 
-import { formatMoney } from '@/lib/format';
-import { cn } from '@/lib/utils';
 import { shortDayLabel } from '@/lib/dates';
+import { formatMoney } from '@/lib/format';
+import { useTranslations } from '@/lib/i18n/client';
+import { cn } from '@/lib/utils';
 
 /**
  * The dashboard's trend chart.
@@ -35,21 +36,32 @@ export interface ChartSeriesPoint {
   expenses: number;
 }
 
+/** Series labels are translation keys — render them through `t(...)`. */
 const SERIES = [
-  { key: 'sales' as const, label: 'المبيعات', className: 'fill-slate-900' },
-  { key: 'purchases' as const, label: 'المشتريات', className: 'fill-sky-400' },
+  { key: 'sales' as const, label: 'صافي المبيعات', className: 'fill-slate-900' },
+  { key: 'purchases' as const, label: 'صافي المشتريات', className: 'fill-sky-400' },
   { key: 'expenses' as const, label: 'المصاريف', className: 'fill-amber-400' },
 ];
+
+// A common zero line makes return-only days visible below positive activity.
+function barStyle(value: number, min: number, max: number): React.CSSProperties {
+  const range = max - min || 1;
+  return {
+    height: Math.abs(value) / range * 100 + '%',
+    bottom: (Math.min(0, value) - min) / range * 100 + '%',
+  };
+}
 
 export function TrendChart({
   points,
   currencySymbol,
-  emptyMessage = 'لا نشاط في هذه الفترة.',
+  emptyMessage,
 }: {
   points: ChartSeriesPoint[];
   currencySymbol: string;
   emptyMessage?: string;
 }) {
+  const { t } = useTranslations();
   const [activeIndex, setActiveIndex] = React.useState<number | null>(null);
 
   const max = React.useMemo(
@@ -61,10 +73,11 @@ export function TrendChart({
     [points],
   );
 
-  if (points.length === 0 || max === 0) {
+  const min = points.reduce((lowest, p) => Math.min(lowest, p.sales, p.purchases, p.expenses), 0);
+  if (points.length === 0 || max === min) {
     return (
       <div className="flex h-56 items-center justify-center px-6 text-center text-sm text-slate-500">
-        {emptyMessage}
+        {emptyMessage ?? t('لا نشاط في هذه الفترة.')}
       </div>
     );
   }
@@ -81,19 +94,25 @@ export function TrendChart({
               className={cn('h-2.5 w-2.5 rounded-sm', series.className.replace('fill-', 'bg-'))}
               aria-hidden="true"
             />
-            {series.label}
+            {t(series.label)}
           </span>
         ))}
       </div>
 
       <div className="relative">
         <div
-          className="flex h-52 items-end gap-[3px] border-b border-slate-200 pb-px"
+          className="relative flex h-52 items-end gap-[3px] border-b border-slate-200 pb-px"
           role="img"
           // The bars are flex children, so in a right-to-left document the earliest
           // day sits on the right — the axis labels below follow the same order.
-          aria-label={`المبيعات والمشتريات والمصاريف اليومية خلال ${points.length} أيام. أعلى قيمة ${formatMoney(max, currencySymbol)}.`}
+          aria-label={t('المبيعات والمشتريات والمصاريف اليومية خلال {0} أيام. أعلى قيمة {1}.', [
+            points.length,
+            formatMoney(max, currencySymbol),
+          ])}
         >
+          {min < 0 && (
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-slate-400" style={{ bottom: -min / (max - min) * 100 + '%' }} />
+          )}
           {points.map((point, index) => {
             const isActive = activeIndex === index;
 
@@ -109,19 +128,19 @@ export function TrendChart({
               >
                 {SERIES.map((series) => {
                   const value = point[series.key];
-                  const heightPercent = max === 0 ? 0 : (value / max) * 100;
+                  const bar = barStyle(value, min, max);
 
                   return (
                     <span
                       key={series.key}
                       className={cn(
-                        'min-h-px flex-1 rounded-t-sm transition-opacity',
+                        'relative flex-1 rounded-sm transition-opacity',
                         series.className.replace('fill-', 'bg-'),
                         isActive ? 'opacity-100' : 'opacity-80',
                       )}
                       // A zero day gets no bar at all rather than a hairline that
                       // could be mistaken for a tiny amount.
-                      style={{ height: value === 0 ? '0%' : `${Math.max(heightPercent, 1.5)}%` }}
+                      style={bar}
                     />
                   );
                 })}
@@ -155,7 +174,7 @@ export function TrendChart({
             <dl className="space-y-0.5 text-xs">
               {SERIES.map((series) => (
                 <div key={series.key} className="flex justify-between gap-3">
-                  <dt className="text-slate-500">{series.label}</dt>
+                  <dt className="text-slate-500">{t(series.label)}</dt>
                   <dd className="font-medium tabular text-slate-800">
                     {formatMoney(activePoint[series.key], currencySymbol)}
                   </dd>
@@ -170,8 +189,8 @@ export function TrendChart({
       <ul className="sr-only">
         {points.map((point) => (
           <li key={point.date}>
-            {shortDayLabel(point.date)}: مبيعات {formatMoney(point.sales, currencySymbol)}، مشتريات{' '}
-            {formatMoney(point.purchases, currencySymbol)}، مصاريف{' '}
+            {shortDayLabel(point.date)}: {t('صافي المبيعات')} {formatMoney(point.sales, currencySymbol)};{' '}
+            {t('صافي المشتريات')} {formatMoney(point.purchases, currencySymbol)}; {t('مصاريف')}{' '}
             {formatMoney(point.expenses, currencySymbol)}
           </li>
         ))}
@@ -197,17 +216,19 @@ export function SimpleBarChart({
   label: string;
   className?: string;
 }) {
+  const { t } = useTranslations();
   const [activeIndex, setActiveIndex] = React.useState<number | null>(null);
 
   const max = React.useMemo(
     () => points.reduce((highest, point) => Math.max(highest, point.value), 0),
     [points],
   );
+  const min = points.reduce((lowest, p) => Math.min(lowest, p.value), 0);
 
-  if (points.length === 0 || max === 0) {
+  if (points.length === 0 || max === min) {
     return (
       <div className="flex h-40 items-center justify-center text-sm text-slate-500">
-        لا يوجد أي نشاط مسجّل في هذه الفترة.
+        {t('لا يوجد أي نشاط مسجّل في هذه الفترة.')}
       </div>
     );
   }
@@ -217,7 +238,10 @@ export function SimpleBarChart({
   return (
     <div className={cn('space-y-2', className)}>
       <div className="relative">
-        <div className="flex h-40 items-end gap-[3px] border-b border-slate-200" role="img" aria-label={label}>
+        <div className="relative flex h-40 items-end gap-[3px] border-b border-slate-200" role="img" aria-label={label}>
+          {min < 0 && (
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t border-slate-400" style={{ bottom: -min / (max - min) * 100 + '%' }} />
+          )}
           {points.map((point, index) => (
             <div
               key={point.date}
@@ -226,8 +250,8 @@ export function SimpleBarChart({
               onMouseLeave={() => setActiveIndex(null)}
             >
               <span
-                className="w-full rounded-t-sm bg-slate-800 transition-colors hover:bg-slate-900"
-                style={{ height: `${Math.max((point.value / max) * 100, 1.5)}%` }}
+                className="relative w-full rounded-sm bg-slate-800 transition-colors hover:bg-slate-900"
+                style={barStyle(point.value, min, max)}
               />
             </div>
           ))}

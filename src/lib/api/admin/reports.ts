@@ -23,6 +23,7 @@ export const reportsApi = {
     chartFrom: string;
     chartTo: string;
     utcOffsetMinutes?: number;
+    timeZone?: string;
   }): Promise<DashboardReport> {
     return request(`/api/admin/reports/dashboard${buildQuery(query as unknown as QueryParams)}`, {
       authenticated: true,
@@ -35,7 +36,7 @@ export const reportsApi = {
     });
   },
 
-  sales(query: { from?: string; to?: string; utcOffsetMinutes?: number }): Promise<SalesReport> {
+  sales(query: { from?: string; to?: string; utcOffsetMinutes?: number; timeZone?: string }): Promise<SalesReport> {
     return request(`/api/admin/reports/sales${buildQuery(query as unknown as QueryParams)}`, {
       authenticated: true,
     });
@@ -45,6 +46,7 @@ export const reportsApi = {
     from?: string;
     to?: string;
     utcOffsetMinutes?: number;
+    timeZone?: string;
   }): Promise<PurchaseReport> {
     return request(`/api/admin/reports/purchases${buildQuery(query as unknown as QueryParams)}`, {
       authenticated: true,
@@ -61,6 +63,7 @@ export const reportsApi = {
     from?: string;
     to?: string;
     utcOffsetMinutes?: number;
+    timeZone?: string;
   }): Promise<ExpenseReport> {
     return request(`/api/admin/reports/expenses${buildQuery(query as unknown as QueryParams)}`, {
       authenticated: true,

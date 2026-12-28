@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { categoriesApi, productsApi, settingsApi } from '@/lib/api/public';
 import { whatsappLink, generalEnquiryMessage } from '@/lib/whatsapp';
+import { getServerTranslations } from '@/lib/i18n/server-locale';
 
 /**
  * Home.
@@ -35,6 +36,7 @@ import { whatsappLink, generalEnquiryMessage } from '@/lib/whatsapp';
 const FEATURED_PRODUCT_LIMIT = 12;
 
 export default async function HomePage() {
+  const { t, countLabel } = await getServerTranslations();
   const settings = await settingsApi.get();
   const [categories, newest] = await Promise.all([
     categoriesApi.list(),
@@ -50,7 +52,7 @@ export default async function HomePage() {
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
           <div className="max-w-2xl">
             <p className="text-sm font-semibold uppercase tracking-wide text-brand-600">
-              {settings.tagline || 'مستلزمات كهربائية وصحية'}
+              {settings.tagline || t("مستلزمات كهربائية وصحية")}
             </p>
 
             <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
@@ -59,7 +61,7 @@ export default async function HomePage() {
 
             <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
               {settings.description ||
-                'تصفّح ما هو متوفر لدينا واطلب عبر واتساب. نؤكد لك التوفّر والسعر خلال دقيقة، ثم تستلم من المتجر أو نوصله إليك.'}
+                t("تصفّح ما هو متوفر لدينا واطلب عبر واتساب. نؤكد لك التوفّر والسعر خلال دقيقة، ثم تستلم من المتجر أو نوصله إليك.")}
             </p>
 
             {/* A GET form, so search works with JavaScript disabled and produces a
@@ -73,21 +75,17 @@ export default async function HomePage() {
                 <input
                   type="search"
                   name="search"
-                  placeholder="ابحث عن قواطع، كابلات، خلاطات…"
-                  aria-label="ابحث عن منتجات"
+                  placeholder={t("ابحث عن قواطع، كابلات، خلاطات…")}
+                  aria-label={t("ابحث عن منتجات")}
                   className="h-12 w-full rounded-lg border border-slate-300 bg-white ps-9 pe-3 text-base text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 hover:border-slate-400 focus-visible:border-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/20"
                 />
               </div>
-              <Button type="submit" size="lg" className="shrink-0">
-                بحث
-              </Button>
+              <Button type="submit" size="lg" className="shrink-0">{t("بحث")}</Button>
             </form>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Button asChild variant="secondary">
-                <Link href="/products">
-                  تصفّح كل المنتجات
-                  <ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
+                <Link href="/products">{t("تصفّح كل المنتجات")}<ArrowRight className="h-4 w-4 rtl:-scale-x-100" />
                 </Link>
               </Button>
 
@@ -96,13 +94,11 @@ export default async function HomePage() {
                   <a
                     href={whatsappLink(
                       settings.whatsappNumber,
-                      generalEnquiryMessage(settings.storeName),
+                      generalEnquiryMessage(t, settings.storeName),
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                  >
-                    اسأل على واتساب
-                  </a>
+                  >{t("اسأل على واتساب")}</a>
                 </Button>
               ) : null}
             </div>
@@ -119,19 +115,13 @@ export default async function HomePage() {
         <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="mb-6 flex items-end justify-between gap-4">
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-                تسوّق حسب التصنيف
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                كل ما لدينا على الرف، مرتّب بالطريقة التي تُخطَّط بها الورشة.
-              </p>
+              <h2 className="text-xl font-semibold tracking-tight text-slate-900">{t("تسوّق حسب التصنيف")}</h2>
+              <p className="mt-1 text-sm text-slate-600">{t("كل ما لدينا على الرف، مرتّب بالطريقة التي تُخطَّط بها الورشة.")}</p>
             </div>
             <Link
               href="/categories"
               className="hidden shrink-0 text-sm font-medium text-brand-700 hover:underline sm:block"
-            >
-              كل التصنيفات
-            </Link>
+            >{t("كل التصنيفات")}</Link>
           </div>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -145,7 +135,7 @@ export default async function HomePage() {
                   {category.name}
                 </span>
                 <span className="text-xs text-slate-500">
-                  {category.productCount} {category.productCount === 1 ? 'منتج' : 'منتجات'}
+                  {countLabel('products', category.productCount)}
                 </span>
               </Link>
             ))}
@@ -158,19 +148,13 @@ export default async function HomePage() {
         <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="mb-6 flex items-end justify-between gap-4">
             <div>
-              <h2 className="text-xl font-semibold tracking-tight text-slate-900">
-                أضيف حديثاً
-              </h2>
-              <p className="mt-1 text-sm text-slate-600">
-                أحدث ما وصل إلى المتجر.
-              </p>
+              <h2 className="text-xl font-semibold tracking-tight text-slate-900">{t("أضيف حديثاً")}</h2>
+              <p className="mt-1 text-sm text-slate-600">{t("أحدث ما وصل إلى المتجر.")}</p>
             </div>
             <Link
               href="/products"
               className="hidden shrink-0 text-sm font-medium text-brand-700 hover:underline sm:block"
-            >
-              عرض الكل
-            </Link>
+            >{t("عرض الكل")}</Link>
           </div>
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -189,7 +173,7 @@ export default async function HomePage() {
 
           <div className="mt-6 sm:hidden">
             <Button asChild variant="secondary" className="w-full">
-              <Link href="/products">عرض كل المنتجات</Link>
+              <Link href="/products">{t("عرض كل المنتجات")}</Link>
             </Button>
           </div>
         </section>
@@ -198,10 +182,8 @@ export default async function HomePage() {
       {/* ── How to order ────────────────────────────────────────────────────── */}
       <section className="border-y border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <h2 className="text-xl font-semibold tracking-tight text-slate-900">كيف تطلب</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            لا حساب ولا دفع إلكتروني. ثلاث خطوات، تماماً كما لو زرت المتجر.
-          </p>
+          <h2 className="text-xl font-semibold tracking-tight text-slate-900">{t("كيف تطلب")}</h2>
+          <p className="mt-1 text-sm text-slate-600">{t("لا حساب ولا دفع إلكتروني. ثلاث خطوات، تماماً كما لو زرت المتجر.")}</p>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             <Card>
@@ -210,13 +192,8 @@ export default async function HomePage() {
                   1
                 </div>
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <PackageSearch className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                  اعرف ما تحتاجه
-                </h3>
-                <p className="text-sm leading-relaxed text-slate-600">
-                  تصفّح الكتالوج أو ابحث عن القطعة. كل منتج يعرض سعره وما إذا كان متوفراً على
-                  الرف.
-                </p>
+                  <PackageSearch className="h-4 w-4 text-slate-400" aria-hidden="true" />{t("اعرف ما تحتاجه")}</h3>
+                <p className="text-sm leading-relaxed text-slate-600">{t("تصفّح الكتالوج أو ابحث عن القطعة. كل منتج يعرض سعره وما إذا كان متوفراً على الرف.")}</p>
               </CardContent>
             </Card>
 
@@ -226,12 +203,8 @@ export default async function HomePage() {
                   2
                 </div>
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <MessageCircle className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                  أرسل لنا رسالة على واتساب
-                </h3>
-                <p className="text-sm leading-relaxed text-slate-600">
-                  اضغط زر واتساب على المنتج وتُكتب الرسالة نيابةً عنك. نؤكد لك السعر والكمية.
-                </p>
+                  <MessageCircle className="h-4 w-4 text-slate-400" aria-hidden="true" />{t("أرسل لنا رسالة على واتساب")}</h3>
+                <p className="text-sm leading-relaxed text-slate-600">{t("اضغط زر واتساب على المنتج وتُكتب الرسالة نيابةً عنك. نؤكد لك السعر والكمية.")}</p>
               </CardContent>
             </Card>
 
@@ -241,13 +214,8 @@ export default async function HomePage() {
                   3
                 </div>
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <Truck className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                  استلم أو رتّب التوصيل
-                </h3>
-                <p className="text-sm leading-relaxed text-slate-600">
-                  ادفع نقداً في المتجر أو عند التوصيل للطلبات المحلية. نخبرك عندما يصبح الطلب
-                  جاهزاً.
-                </p>
+                  <Truck className="h-4 w-4 text-slate-400" aria-hidden="true" />{t("استلم أو رتّب التوصيل")}</h3>
+                <p className="text-sm leading-relaxed text-slate-600">{t("ادفع نقداً في المتجر أو عند التوصيل للطلبات المحلية. نخبرك عندما يصبح الطلب جاهزاً.")}</p>
               </CardContent>
             </Card>
           </div>
@@ -260,7 +228,7 @@ export default async function HomePage() {
           <Card>
             <CardContent className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold text-slate-900">زوروا المتجر</h2>
+                <h2 className="text-base font-semibold text-slate-900">{t("زوروا المتجر")}</h2>
                 {settings.address ? (
                   <p className="text-sm text-slate-600">{settings.address}</p>
                 ) : null}
@@ -272,13 +240,12 @@ export default async function HomePage() {
               <div className="flex flex-wrap gap-2">
                 {settings.phone ? (
                   <Button asChild variant="secondary">
-                    <a href={`tel:${settings.phone.replace(/\s/g, '')}`}>
-                      اتصل {settings.phone}
+                    <a href={`tel:${settings.phone.replace(/\s/g, '')}`}>{t("اتصل")}{settings.phone}
                     </a>
                   </Button>
                 ) : null}
                 <Button asChild variant="secondary">
-                  <Link href="/contact">تواصل وعنوان</Link>
+                  <Link href="/contact">{t("تواصل وعنوان")}</Link>
                 </Button>
               </div>
             </CardContent>

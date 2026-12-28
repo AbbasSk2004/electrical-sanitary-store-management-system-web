@@ -1,5 +1,7 @@
 'use client';
 
+import { validAmount } from '@/lib/decimal-input';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MoreVertical, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import * as React from 'react';
@@ -44,16 +46,19 @@ import {
   TableScroll,
 } from '@/components/ui/table';
 import { adminApi } from '@/lib/api/admin';
+import { invalidateReports } from '@/lib/api/admin/invalidate';
 import { ApiError } from '@/lib/api/api';
-import { resolvePreset } from '@/lib/dates';
+import { useListDates } from '@/lib/use-list-dates';
 import {
   dateInputToInstant,
   formatDate,
   formatMoney,
   formatNumber,
   todayInputValue,
+  toDateInputValue,
 } from '@/lib/format';
 import type { Expense } from '@/types/api';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Expenses.
@@ -64,13 +69,13 @@ import type { Expense } from '@/types/api';
  * so a typo'd rent payment is a typo rather than a financial event.
  */
 export default function ExpensesPage() {
+  const { t } = useTranslations();
   const { currencySymbol } = useSettings();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = React.useState('');
   const [categoryId, setCategoryId] = React.useState('');
-  const [from, setFrom] = React.useState(resolvePreset('this_month').from.slice(0, 10));
-  const [to, setTo] = React.useState(new Date().toISOString().slice(0, 10));
+  const { from, to, setFrom, setTo, range } = useListDates('this_month');
   const [page, setPage] = React.useState(1);
 
   const [editing, setEditing] = React.useState<Expense | null>(null);
@@ -78,11 +83,6 @@ export default function ExpensesPage() {
   const [categoryDialogOpen, setCategoryDialogOpen] = React.useState(false);
   const [pendingDelete, setPendingDelete] = React.useState<Expense | null>(null);
   const confirm = useConfirmAction();
-
-  const range = {
-    from: dateInputToInstant(from, 'start'),
-    to: dateInputToInstant(to, 'end'),
-  };
 
   const categoriesQuery = useQuery({
     queryKey: ['admin', 'expenses', 'categories'],
@@ -104,19 +104,19 @@ export default function ExpensesPage() {
 
   function refresh() {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'expenses'] });
-    void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+    invalidateReports(queryClient);
   }
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => adminApi.expenses.remove(id),
     onSuccess: () => {
-      toast.success('تم حذف المصروف');
+      toast.success(t("تم حذف المصروف"));
       confirm.close();
       setPendingDelete(null);
       refresh();
     },
     onError: (error) => {
-      confirm.setError(error instanceof ApiError ? error.message : 'تعذّر حذف المصروف.');
+      confirm.setError(error instanceof ApiError ? error.message : t("تعذّر حذف المصروف."));
     },
   });
 
@@ -126,26 +126,22 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="المصاريف"
-        description="تكاليف التشغيل — الإيجار، الفواتير، النقل. تُخصَم من الربح الإجمالي للحصول على الربح الصافي."
+        title={t("المصاريف")}
+        description={t("تكاليف التشغيل — الإيجار، الفواتير، النقل. تُخصَم من الربح الإجمالي للحصول على الربح الصافي.")}
         actions={
           <>
             <Button
               variant="secondary"
               onClick={() => setCategoryDialogOpen(true)}
               icon={<Receipt className="h-4 w-4" />}
-            >
-              التصنيفات
-            </Button>
+            >{t("التصنيفات")}</Button>
             <Button
               icon={<Plus className="h-4 w-4" />}
               onClick={() => {
                 setEditing(null);
                 setIsCreating(true);
               }}
-            >
-              إضافة مصروف
-            </Button>
+            >{t("إضافة مصروف")}</Button>
           </>
         }
       />
@@ -158,13 +154,11 @@ export default function ExpensesPage() {
               setSearch(value);
               setPage(1);
             }}
-            placeholder="ابحث في الوصف…"
+            placeholder={t("ابحث في الوصف…")}
             className="w-full sm:max-w-xs"
           />
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-            التصنيف
-            <NativeSelect
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("التصنيف")}<NativeSelect
               value={categoryId}
               onChange={(event) => {
                 setCategoryId(event.target.value);
@@ -172,7 +166,7 @@ export default function ExpensesPage() {
               }}
               className="w-44"
             >
-              <option value="">كل التصنيفات</option>
+              <option value="">{t("كل التصنيفات")}</option>
               {categoriesQuery.data?.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
@@ -181,9 +175,7 @@ export default function ExpensesPage() {
             </NativeSelect>
           </label>
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-            من
-            <Input
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("من تاريخ")}<Input
               type="date"
               value={from}
               max={to}
@@ -195,9 +187,7 @@ export default function ExpensesPage() {
             />
           </label>
 
-          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-            إلى
-            <Input
+          <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("إلى تاريخ")}<Input
               type="date"
               value={to}
               min={from}
@@ -219,12 +209,12 @@ export default function ExpensesPage() {
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>التاريخ</TableHeaderCell>
-                  <TableHeaderCell>الوصف</TableHeaderCell>
-                  <TableHeaderCell className="hidden md:table-cell">التصنيف</TableHeaderCell>
-                  <TableHeaderCell numeric>المبلغ</TableHeaderCell>
+                  <TableHeaderCell>{t("التاريخ")}</TableHeaderCell>
+                  <TableHeaderCell>{t("الوصف")}</TableHeaderCell>
+                  <TableHeaderCell className="hidden md:table-cell">{t("التصنيف")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("المبلغ")}</TableHeaderCell>
                   <TableHeaderCell className="w-12">
-                    <span className="sr-only">إجراءات</span>
+                    <span className="sr-only">{t("إجراءات")}</span>
                   </TableHeaderCell>
                 </TableRow>
               </TableHead>
@@ -235,12 +225,10 @@ export default function ExpensesPage() {
                 ) : (expenses?.items.length ?? 0) === 0 ? (
                   <TableEmptyState
                     colSpan={5}
-                    title="لا مصاريف في هذه الفترة"
-                    description="وسّع نطاق التاريخ، أو سجّل أول مصروف."
+                    title={t("لا مصاريف في هذه الفترة")}
+                    description={t("وسّع نطاق التاريخ، أو سجّل أول مصروف.")}
                     action={
-                      <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setIsCreating(true)}>
-                        إضافة مصروف
-                      </Button>
+                      <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setIsCreating(true)}>{t("إضافة مصروف")}</Button>
                     }
                   />
                 ) : (
@@ -276,16 +264,14 @@ export default function ExpensesPage() {
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={`إجراءات ${expense.description}`}
+                              aria-label={t("إجراءات {0}", [expense.description])}
                             >
                               <MoreVertical className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent>
                             <DropdownMenuItem onSelect={() => setEditing(expense)}>
-                              <Pencil className="h-4 w-4" aria-hidden="true" />
-                              تعديل
-                            </DropdownMenuItem>
+                              <Pencil className="h-4 w-4" aria-hidden="true" />{t("تعديل")}</DropdownMenuItem>
                             <DropdownMenuItem
                               destructive
                               onSelect={() => {
@@ -293,9 +279,7 @@ export default function ExpensesPage() {
                                 confirm.request();
                               }}
                             >
-                              <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              حذف
-                            </DropdownMenuItem>
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />{t("حذف")}</DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -310,8 +294,10 @@ export default function ExpensesPage() {
         {expenses && expenses.items.length > 0 ? (
           <CardContent className="flex items-center justify-between border-t border-slate-100 py-3">
             <span className="text-xs text-slate-500">
-              إجمالي هذه الصفحة ({formatNumber(expenses.items.length)} من{' '}
-              {formatNumber(expenses.meta.total)})
+              {t('إجمالي هذه الصفحة ({0} من {1})', [
+                formatNumber(expenses.items.length),
+                formatNumber(expenses.meta.total),
+              ])}
             </span>
             <span className="text-sm font-semibold tabular text-slate-900">
               {formatMoney(pageTotal.toFixed(2), currencySymbol)}
@@ -325,6 +311,7 @@ export default function ExpensesPage() {
       </Card>
 
       <ExpenseDialog
+        key={editing?.id ?? (isCreating ? "new" : "closed")}
         open={isCreating || editing !== null}
         expense={editing}
         categories={categoriesQuery.data ?? []}
@@ -336,6 +323,7 @@ export default function ExpensesPage() {
       />
 
       <ExpenseCategoriesDialog
+        key={categoryDialogOpen ? 'open' : 'closed'}
         open={categoryDialogOpen}
         onClose={() => setCategoryDialogOpen(false)}
         onChanged={refresh}
@@ -349,9 +337,9 @@ export default function ExpensesPage() {
             setPendingDelete(null);
           }
         }}
-        title={pendingDelete ? `حذف «${pendingDelete.description}»؟` : 'حذف المصروف؟'}
-        description="يُزيل هذا المصروف من تقاريرك. على خلاف البيع أو الشراء، لا يؤثّر المصروف على المخزون، لذا حذفه آمن — لكن أرقام الربح للفترة ستتغيّر."
-        confirmLabel="حذف المصروف"
+        title={pendingDelete ? t("حذف «{0}»؟", [pendingDelete.description]) : t("حذف المصروف؟")}
+        description={t("يُزيل هذا المصروف من تقاريرك. على خلاف البيع أو الشراء، لا يؤثّر المصروف على المخزون، لذا حذفه آمن — لكن أرقام الربح للفترة ستتغيّر.")}
+        confirmLabel={t("حذف المصروف")}
         isPending={deleteMutation.isPending}
         error={confirm.error}
         onConfirm={() => {
@@ -377,33 +365,24 @@ function ExpenseDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslations();
   const { currencySymbol } = useSettings();
   const isEditing = Boolean(expense);
 
-  const [categoryId, setCategoryId] = React.useState('');
-  const [amount, setAmount] = React.useState('');
-  const [description, setDescription] = React.useState('');
-  const [date, setDate] = React.useState(todayInputValue());
+  const [categoryId, setCategoryId] = React.useState(expense?.expenseCategory?.id ?? categories[0]?.id ?? '');
+  const [amount, setAmount] = React.useState(expense?.amount ?? '');
+  const [descriptionAr, setDescriptionAr] = React.useState(expense?.descriptionAr ?? '');
+  const [description, setDescription] = React.useState(expense?.descriptionEn ?? '');
+  const [date, setDate] = React.useState(expense ? toDateInputValue(expense.expenseDate) : todayInputValue());
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
-
-  React.useEffect(() => {
-    if (!open) {
-      return;
-    }
-    setCategoryId(expense?.expenseCategory?.id ?? categories[0]?.id ?? '');
-    setAmount(expense?.amount ?? '');
-    setDescription(expense?.description ?? '');
-    setDate(expense ? expense.expenseDate.slice(0, 10) : todayInputValue());
-    setError(null);
-    setFieldErrors({});
-  }, [open, expense, categories]);
 
   const mutation = useMutation({
     mutationFn: () => {
       const body = {
         expenseCategoryId: categoryId,
         amount: amount.trim(),
+        descriptionAr: descriptionAr.trim(),
         description: description.trim(),
         expenseDate: dateInputToInstant(date, 'end'),
       };
@@ -413,7 +392,7 @@ function ExpenseDialog({
         : adminApi.expenses.create(body);
     },
     onSuccess: () => {
-      toast.success(isEditing ? 'تم حفظ المصروف' : 'تم تسجيل المصروف');
+      toast.success(isEditing ? t("تم حفظ المصروف") : t("تم تسجيل المصروف"));
       onSaved();
       onClose();
     },
@@ -421,7 +400,7 @@ function ExpenseDialog({
       if (caught instanceof ApiError && caught.fieldErrors) {
         setFieldErrors(caught.fieldErrors);
       }
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر حفظ المصروف.');
+      setError(caught instanceof ApiError ? caught.message : t("تعذّر حفظ المصروف."));
     },
   });
 
@@ -429,16 +408,18 @@ function ExpenseDialog({
     <Dialog open={open} onOpenChange={(next) => (!next && !mutation.isPending ? onClose() : undefined)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEditing ? 'تعديل مصروف' : 'مصروف جديد'}</DialogTitle>
-          <DialogDescription>
-            كل المصاريف تُدفع نقداً. سجّل سببها وتاريخها.
-          </DialogDescription>
+          <DialogTitle>{isEditing ? t("تعديل مصروف") : t("مصروف جديد")}</DialogTitle>
+          <DialogDescription>{t("كل المصاريف تُدفع نقداً. سجّل سببها وتاريخها.")}</DialogDescription>
         </DialogHeader>
 
         <form
           onSubmit={(event) => {
             event.preventDefault();
             setError(null);
+            if (!validAmount(amount, 2)) {
+              setFieldErrors({ amount: [t('أدخل مبلغاً موجباً بخانتين عشريتين كحد أقصى.')] });
+              return;
+            }
             setFieldErrors({});
             mutation.mutate();
           }}
@@ -448,11 +429,11 @@ function ExpenseDialog({
           {error ? <Alert tone="error">{error}</Alert> : null}
 
           <Field
-            label="المبلغ"
+            label={t("المبلغ")}
             htmlFor="expense-amount"
             required
             error={fieldErrors.amount?.[0]}
-            hint="ما دفعته."
+            hint={t("ما دفعته.")}
           >
             <Input
               id="expense-amount"
@@ -467,27 +448,33 @@ function ExpenseDialog({
           </Field>
 
           <Field
-            label="الوصف"
+            label={t("الوصف بالإنجليزية")}
             htmlFor="expense-description"
             required
             error={fieldErrors.description?.[0]}
           >
             <Input
               id="expense-description"
+              lang="en"
+              dir="ltr"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               hasError={Boolean(fieldErrors.description)}
-              placeholder="إيجار المتجر — الشهر الحالي"
+              placeholder={t("إيجار المتجر — الشهر الحالي")}
             />
+          </Field>
+
+          <Field label={t("الوصف بالعربية")} htmlFor="expense-description-ar" error={fieldErrors.descriptionAr?.[0]}>
+            <Input id="expense-description-ar" lang="ar" dir="rtl" value={descriptionAr} onChange={(event) => setDescriptionAr(event.target.value)} />
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="التصنيف"
+              label={t("التصنيف")}
               htmlFor="expense-category"
               required
               error={fieldErrors.expenseCategoryId?.[0]}
-              hint="أدر التصنيفات من الزر أعلاه."
+              hint={t("أدر التصنيفات من الزر أعلاه.")}
             >
               <NativeSelect
                 id="expense-category"
@@ -495,7 +482,7 @@ function ExpenseDialog({
                 onChange={(event) => setCategoryId(event.target.value)}
                 hasError={Boolean(fieldErrors.expenseCategoryId)}
               >
-                <option value="">اختر تصنيفاً</option>
+                <option value="">{t("اختر تصنيفاً")}</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {category.name}
@@ -504,7 +491,7 @@ function ExpenseDialog({
               </NativeSelect>
             </Field>
 
-            <Field label="التاريخ" htmlFor="expense-date" required error={fieldErrors.expenseDate?.[0]}>
+            <Field label={t("التاريخ")} htmlFor="expense-date" required error={fieldErrors.expenseDate?.[0]}>
               <Input
                 id="expense-date"
                 type="date"
@@ -515,11 +502,9 @@ function ExpenseDialog({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={onClose} disabled={mutation.isPending}>
-              إلغاء
-            </Button>
+            <Button type="button" variant="secondary" onClick={onClose} disabled={mutation.isPending}>{t("إلغاء")}</Button>
             <Button type="submit" isLoading={mutation.isPending}>
-              {isEditing ? 'حفظ التعديلات' : 'تسجيل المصروف'}
+              {isEditing ? t("حفظ التعديلات") : t("تسجيل المصروف")}
             </Button>
           </DialogFooter>
         </form>
@@ -538,9 +523,18 @@ function ExpenseCategoriesDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const [newName, setNewName] = React.useState('');
+  const { t, countLabel } = useTranslations();
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [name, setName] = React.useState('');
+  const [nameAr, setNameAr] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
+
+  function clearForm() {
+    setEditingId(null);
+    setName('');
+    setNameAr('');
+    setError(null);
+  }
 
   const categoriesQuery = useQuery({
     queryKey: ['admin', 'expenses', 'categories'],
@@ -548,30 +542,32 @@ function ExpenseCategoriesDialog({
     enabled: open,
   });
 
-  const createMutation = useMutation({
-    mutationFn: () => adminApi.expenses.createCategory({ name: newName.trim() }),
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      const body = { name: name.trim(), nameAr: nameAr.trim() };
+      return editingId
+        ? adminApi.expenses.updateCategory(editingId, body)
+        : adminApi.expenses.createCategory(body);
+    },
     onSuccess: () => {
-      toast.success('تمت إضافة التصنيف');
-      setNewName('');
-      setError(null);
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'expenses', 'categories'] });
+      toast.success(editingId ? t("تم حفظ التصنيف") : t("تمت إضافة التصنيف"));
+      clearForm();
       onChanged();
     },
     onError: (caught) => {
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر إضافة التصنيف.');
+      setError(caught instanceof ApiError ? caught.message : t("تعذّر حفظ التصنيف."));
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => adminApi.expenses.removeCategory(id),
     onSuccess: () => {
-      toast.success('تم حذف التصنيف');
+      toast.success(t("تم حذف التصنيف"));
       setError(null);
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'expenses', 'categories'] });
       onChanged();
     },
     onError: (caught) => {
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر حذف التصنيف.');
+      setError(caught instanceof ApiError ? caught.message : t("تعذّر حذف التصنيف."));
     },
   });
 
@@ -579,37 +575,54 @@ function ExpenseCategoriesDialog({
     <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>تصنيفات المصاريف</DialogTitle>
-          <DialogDescription>
-            الإيجار، الكهرباء، النقل — هذه تجمّع مصاريفك في التقرير.
-          </DialogDescription>
+          <DialogTitle>{t("تصنيفات المصاريف")}</DialogTitle>
+          <DialogDescription>{t("الإيجار، الكهرباء، النقل — هذه تجمّع مصاريفك في التقرير.")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           {error ? <Alert tone="error">{error}</Alert> : null}
 
-          <div className="flex gap-2">
-            <Input
-              value={newName}
-              onChange={(event) => setNewName(event.target.value)}
-              placeholder="اسم تصنيف جديد"
-              aria-label="اسم تصنيف جديد"
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && newName.trim().length >= 2) {
-                  event.preventDefault();
-                  createMutation.mutate();
-                }
-              }}
-            />
-            <Button
-              className="shrink-0"
-              disabled={newName.trim().length < 2}
-              isLoading={createMutation.isPending}
-              onClick={() => createMutation.mutate()}
-            >
-              إضافة
-            </Button>
-          </div>
+          <form
+            className="space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (name.trim().length >= 2 && !saveMutation.isPending) saveMutation.mutate();
+            }}
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t("الاسم بالإنجليزية")} htmlFor="expense-category-name" required>
+                <Input
+                  id="expense-category-name"
+                  lang="en"
+                  dir="ltr"
+                  required
+                  maxLength={100}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </Field>
+              <Field label={t("الاسم بالعربية")} htmlFor="expense-category-name-ar">
+                <Input
+                  id="expense-category-name-ar"
+                  lang="ar"
+                  dir="rtl"
+                  maxLength={100}
+                  value={nameAr}
+                  onChange={(event) => setNameAr(event.target.value)}
+                />
+              </Field>
+            </div>
+            <div className="flex justify-end gap-2">
+              {editingId && (
+                <Button type="button" variant="secondary" disabled={saveMutation.isPending} onClick={clearForm}>
+                  {t("إلغاء")}
+                </Button>
+              )}
+              <Button type="submit" disabled={name.trim().length < 2} isLoading={saveMutation.isPending}>
+                {editingId ? t("حفظ التعديلات") : t("إضافة")}
+              </Button>
+            </div>
+          </form>
 
           {categoriesQuery.isPending ? (
             <div className="space-y-2">
@@ -624,24 +637,35 @@ function ExpenseCategoriesDialog({
                   key={category.id}
                   className="flex items-center justify-between gap-3 px-3.5 py-2.5"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm text-slate-800">{category.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {formatNumber(category.expenseCount)}{' '}
-                      {category.expenseCount === 1 ? 'مصروف' : 'مصاريف'}
-                    </p>
+                    <p className="text-xs text-slate-500">{countLabel('expenses', category.expenseCount)}</p>
                   </div>
-
                   <button
                     type="button"
-                    disabled={category.expenseCount > 0 || deleteMutation.isPending}
+                    disabled={saveMutation.isPending || deleteMutation.isPending}
+                    aria-label={t("تعديل {0}", [category.name])}
+                    className="rounded p-1.5 text-slate-500 hover:bg-slate-100"
+                    onClick={() => {
+                      setEditingId(category.id);
+                      setName(category.nameEn);
+                      setNameAr(category.nameAr ?? '');
+                      setError(null);
+                      document.getElementById('expense-category-name')?.focus();
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={category.expenseCount > 0 || deleteMutation.isPending || editingId === category.id}
                     onClick={() => deleteMutation.mutate(category.id)}
                     className="rounded p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40"
-                    aria-label={`حذف ${category.name}`}
+                    aria-label={t("حذف {0}", [category.name])}
                     title={
                       category.expenseCount > 0
-                        ? 'هذا التصنيف مستخدم ولا يمكن حذفه'
-                        : 'حذف التصنيف'
+                        ? t("هذا التصنيف مستخدم ولا يمكن حذفه")
+                        : t("حذف التصنيف")
                     }
                   >
                     <Trash2 className="h-4 w-4" />
@@ -652,9 +676,7 @@ function ExpenseCategoriesDialog({
           )}
 
           <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              تم
-            </Button>
+            <Button variant="secondary" onClick={onClose}>{t("تم")}</Button>
           </DialogFooter>
         </div>
       </DialogContent>

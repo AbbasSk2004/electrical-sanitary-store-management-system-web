@@ -49,6 +49,7 @@ import { adminApi } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api/api';
 import { formatNumber } from '@/lib/format';
 import type { Category } from '@/types/api';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Categories.
@@ -63,6 +64,7 @@ import type { Category } from '@/types/api';
  * than letting the owner discover the rule by being rejected.
  */
 export default function CategoriesPage() {
+  const { t } = useTranslations();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = React.useState('');
@@ -85,14 +87,14 @@ export default function CategoriesPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => adminApi.categories.remove(id),
     onSuccess: () => {
-      toast.success('تم حذف التصنيف');
+      toast.success(t("تم حذف التصنيف"));
       confirm.close();
       setPendingDelete(null);
       refresh();
     },
     onError: (error) => {
       confirm.setError(
-        error instanceof ApiError ? error.message : 'تعذّر حذف التصنيف.',
+        error instanceof ApiError ? error.message : t("تعذّر حذف التصنيف."),
       );
     },
   });
@@ -101,10 +103,10 @@ export default function CategoriesPage() {
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       adminApi.categories.update(id, { isActive }),
     onSuccess: (_data, variables) => {
-      toast.success(variables.isActive ? 'تم تفعيل التصنيف' : 'تم تعطيل التصنيف');
+      toast.success(variables.isActive ? t("تم تفعيل التصنيف") : t("تم تعطيل التصنيف"));
       refresh();
     },
-    onError: () => toast.error('تعذّر تحديث التصنيف.'),
+    onError: () => toast.error(t("تعذّر تحديث التصنيف.")),
   });
 
   const categories = categoriesQuery.data;
@@ -112,8 +114,8 @@ export default function CategoriesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="التصنيفات"
-        description="كيف تُجمَّع المنتجات في واجهة المتجر وفي عوامل التصفية."
+        title={t("التصنيفات")}
+        description={t("كيف تُجمَّع المنتجات في واجهة المتجر وفي عوامل التصفية.")}
         actions={
           <Button
             icon={<Plus className="h-4 w-4" />}
@@ -121,9 +123,7 @@ export default function CategoriesPage() {
               setEditing(null);
               setIsCreating(true);
             }}
-          >
-            إضافة تصنيف
-          </Button>
+          >{t("إضافة تصنيف")}</Button>
         }
       />
 
@@ -135,7 +135,7 @@ export default function CategoriesPage() {
               setSearch(value);
               setPage(1);
             }}
-            placeholder="ابحث في التصنيفات…"
+            placeholder={t("ابحث في التصنيفات…")}
             className="max-w-sm"
           />
         </ListToolbar>
@@ -149,12 +149,12 @@ export default function CategoriesPage() {
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>التصنيف</TableHeaderCell>
-                  <TableHeaderCell className="hidden md:table-cell">الرابط المختصر</TableHeaderCell>
-                  <TableHeaderCell numeric>المنتجات</TableHeaderCell>
-                  <TableHeaderCell className="hidden sm:table-cell">الحالة</TableHeaderCell>
+                  <TableHeaderCell>{t("التصنيف")}</TableHeaderCell>
+                  <TableHeaderCell className="hidden md:table-cell">{t("الرابط المختصر")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("المنتجات")}</TableHeaderCell>
+                  <TableHeaderCell className="hidden sm:table-cell">{t("الحالة")}</TableHeaderCell>
                   <TableHeaderCell className="w-12">
-                    <span className="sr-only">إجراءات</span>
+                    <span className="sr-only">{t("إجراءات")}</span>
                   </TableHeaderCell>
                 </TableRow>
               </TableHead>
@@ -165,18 +165,16 @@ export default function CategoriesPage() {
                 ) : (categories?.items.length ?? 0) === 0 ? (
                   <TableEmptyState
                     colSpan={5}
-                    title={search ? 'لا تصنيفات مطابقة' : 'لا تصنيفات بعد'}
+                    title={search ? t("لا تصنيفات مطابقة") : t("لا تصنيفات بعد")}
                     description={
                       search
-                        ? 'جرّب كلمة بحث أخرى.'
-                        : 'التصنيفات تُبقي الكتالوج الكبير سهل التصفح للزبائن.'
+                        ? t("جرّب كلمة بحث أخرى.")
+                        : t("التصنيفات تُبقي الكتالوج الكبير سهل التصفح للزبائن.")
                     }
                     action={
                       search ? undefined : (
                         <Button asChild size="sm" icon={<Plus className="h-4 w-4" />}>
-                          <button type="button" onClick={() => setIsCreating(true)}>
-                            إضافة تصنيف
-                          </button>
+                          <button type="button" onClick={() => setIsCreating(true)}>{t("إضافة تصنيف")}</button>
                         </Button>
                       )
                     }
@@ -219,16 +217,14 @@ export default function CategoriesPage() {
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label={`إجراءات ${category.name}`}
+                              aria-label={t("إجراءات {0}", [category.name])}
                             >
                               <MoreVertical className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent>
                             <DropdownMenuItem onSelect={() => setEditing(category)}>
-                              <Pencil className="h-4 w-4" aria-hidden="true" />
-                              تعديل
-                            </DropdownMenuItem>
+                              <Pencil className="h-4 w-4" aria-hidden="true" />{t("تعديل")}</DropdownMenuItem>
                             <DropdownMenuItem
                               onSelect={() =>
                                 toggleActiveMutation.mutate({
@@ -238,7 +234,7 @@ export default function CategoriesPage() {
                               }
                             >
                               <Power className="h-4 w-4" aria-hidden="true" />
-                              {category.isActive ? 'تعطيل' : 'تفعيل'}
+                              {category.isActive ? t("تعطيل") : t("تفعيل")}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
@@ -250,7 +246,7 @@ export default function CategoriesPage() {
                               }}
                             >
                               <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              {category.productCount > 0 ? 'حذف (له منتجات)' : 'حذف'}
+                              {category.productCount > 0 ? t("حذف (له منتجات)") : t("حذف")}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
@@ -274,13 +270,11 @@ export default function CategoriesPage() {
 
       <div className="flex items-start gap-2 text-xs text-slate-500">
         <Tags className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <p>
-          يُولَّد الرابط المختصر لكل تصنيف من اسمه ويتحدّث عند تغيير الاسم. روابط المنتجات
-          القديمة تبقى تعمل لأن رابط كل منتج يتبعه هو.
-        </p>
+        <p>{t("يُولَّد الرابط المختصر لكل تصنيف من اسمه ويتحدّث عند تغيير الاسم. روابط المنتجات القديمة تبقى تعمل لأن رابط كل منتج يتبعه هو.")}</p>
       </div>
 
       <CategoryDialog
+        key={editing?.id ?? (isCreating ? "new" : "closed")}
         open={isCreating || editing !== null}
         category={editing}
         onClose={() => {
@@ -298,9 +292,9 @@ export default function CategoriesPage() {
             setPendingDelete(null);
           }
         }}
-        title={pendingDelete ? `حذف «${pendingDelete.name}»؟` : 'حذف التصنيف؟'}
-        description="لا يحتوي هذا التصنيف على أي منتجات، لذا لا يغيّر حذفه شيئاً آخر. لا يمكن التراجع عن هذا الإجراء."
-        confirmLabel="حذف التصنيف"
+        title={pendingDelete ? t("حذف «{0}»؟", [pendingDelete.name]) : t("حذف التصنيف؟")}
+        description={t("لا يحتوي هذا التصنيف على أي منتجات، لذا لا يغيّر حذفه شيئاً آخر. لا يمكن التراجع عن هذا الإجراء.")}
+        confirmLabel={t("حذف التصنيف")}
         isPending={deleteMutation.isPending}
         error={confirm.error}
         onConfirm={() => {
@@ -330,33 +324,24 @@ function CategoryDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslations();
   const isEditing = Boolean(category);
-  const [name, setName] = React.useState('');
-  const [description, setDescription] = React.useState('');
-  const [imageUrl, setImageUrl] = React.useState('');
-  const [sortOrder, setSortOrder] = React.useState('0');
-  const [isActive, setIsActive] = React.useState(true);
+  const [nameAr, setNameAr] = React.useState(category?.nameAr ?? '');
+  const [name, setName] = React.useState(category?.nameEn ?? '');
+  const [descriptionAr, setDescriptionAr] = React.useState(category?.descriptionAr ?? '');
+  const [description, setDescription] = React.useState(category?.descriptionEn ?? '');
+  const [imageUrl, setImageUrl] = React.useState(category?.imageUrl ?? '');
+  const [sortOrder, setSortOrder] = React.useState(String(category?.sortOrder ?? 0));
+  const [isActive, setIsActive] = React.useState(category?.isActive ?? true);
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
-
-  // Reset whenever the dialog opens for a different record.
-  React.useEffect(() => {
-    if (!open) {
-      return;
-    }
-    setName(category?.name ?? '');
-    setDescription(category?.description ?? '');
-    setImageUrl(category?.imageUrl ?? '');
-    setSortOrder(String(category?.sortOrder ?? 0));
-    setIsActive(category?.isActive ?? true);
-    setError(null);
-    setFieldErrors({});
-  }, [open, category]);
 
   const saveMutation = useMutation({
     mutationFn: () => {
       const body = {
+        nameAr: nameAr.trim(),
         name: name.trim(),
+        descriptionAr: descriptionAr.trim(),
         description: description.trim() || undefined,
         imageUrl: imageUrl.trim() || undefined,
         sortOrder: Number(sortOrder) || 0,
@@ -368,7 +353,7 @@ function CategoryDialog({
         : adminApi.categories.create(body);
     },
     onSuccess: () => {
-      toast.success(isEditing ? 'تم حفظ التصنيف' : 'تم إنشاء التصنيف');
+      toast.success(isEditing ? t("تم حفظ التصنيف") : t("تم إنشاء التصنيف"));
       onSaved();
       onClose();
     },
@@ -376,7 +361,7 @@ function CategoryDialog({
       if (caught instanceof ApiError && caught.fieldErrors) {
         setFieldErrors(caught.fieldErrors);
       }
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر حفظ التصنيف.');
+      setError(caught instanceof ApiError ? caught.message : t("تعذّر حفظ التصنيف."));
     },
   });
 
@@ -384,10 +369,8 @@ function CategoryDialog({
     <Dialog open={open} onOpenChange={(next) => (!next && !saveMutation.isPending ? onClose() : undefined)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEditing ? 'تعديل تصنيف' : 'تصنيف جديد'}</DialogTitle>
-          <DialogDescription>
-            تظهر التصنيفات كأقسام في واجهة المتجر وكعوامل تصفية في قوائمك.
-          </DialogDescription>
+          <DialogTitle>{isEditing ? t("تعديل تصنيف") : t("تصنيف جديد")}</DialogTitle>
+          <DialogDescription>{t("تظهر التصنيفات كأقسام في واجهة المتجر وكعوامل تصفية في قوائمك.")}</DialogDescription>
         </DialogHeader>
 
         <form
@@ -403,14 +386,16 @@ function CategoryDialog({
           {error ? <Alert tone="error">{error}</Alert> : null}
 
           <Field
-            label="الاسم"
+            label={t("الاسم بالإنجليزية")}
             htmlFor="category-name"
             required
             error={fieldErrors.name?.[0]}
-            hint="كما يراه الزبائن، مثل: قواطع كهربائية."
+            hint={t("كما يراه الزبائن، مثل: قواطع كهربائية.")}
           >
             <Input
               id="category-name"
+              lang="en"
+              dir="ltr"
               value={name}
               onChange={(event) => setName(event.target.value)}
               hasError={Boolean(fieldErrors.name)}
@@ -419,25 +404,35 @@ function CategoryDialog({
             />
           </Field>
 
+          <Field label={t("الاسم بالعربية")} htmlFor="category-name-ar" error={fieldErrors.nameAr?.[0]}>
+            <Input id="category-name-ar" lang="ar" dir="rtl" value={nameAr} onChange={(event) => setNameAr(event.target.value)} />
+          </Field>
+
           <Field
-            label="الوصف"
+            label={t("الوصف بالإنجليزية")}
             htmlFor="category-description"
             error={fieldErrors.description?.[0]}
           >
             <Textarea
               id="category-description"
+              lang="en"
+              dir="ltr"
               rows={3}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="ما الذي ينتمي إلى هذا التصنيف."
+              placeholder={t("ما الذي ينتمي إلى هذا التصنيف.")}
             />
           </Field>
 
+          <Field label={t("الوصف بالعربية")} htmlFor="category-description-ar" error={fieldErrors.descriptionAr?.[0]}>
+            <Textarea id="category-description-ar" lang="ar" dir="rtl" rows={3} value={descriptionAr} onChange={(event) => setDescriptionAr(event.target.value)} />
+          </Field>
+
           <Field
-            label="رابط الصورة"
+            label={t("رابط الصورة")}
             htmlFor="category-image"
             error={fieldErrors.imageUrl?.[0]}
-            hint="اختياري. الصق رابطاً، أو ارفع صورة ضمن منتج وانسخ عنوانها."
+            hint={t("اختياري. الصق رابطاً، أو ارفع صورة ضمن منتج وانسخ عنوانها.")}
           >
             <Input
               id="category-image"
@@ -449,10 +444,10 @@ function CategoryDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="ترتيب العرض"
+              label={t("ترتيب العرض")}
               htmlFor="category-sort"
               error={fieldErrors.sortOrder?.[0]}
-              hint="الأرقام الأصغر تظهر أولاً."
+              hint={t("الأرقام الأصغر تظهر أولاً.")}
             >
               <Input
                 id="category-sort"
@@ -462,24 +457,22 @@ function CategoryDialog({
               />
             </Field>
 
-            <Field label="الظهور" htmlFor="category-active">
+            <Field label={t("الظهور")} htmlFor="category-active">
               <NativeSelect
                 id="category-active"
                 value={isActive ? 'true' : 'false'}
                 onChange={(event) => setIsActive(event.target.value === 'true')}
               >
-                <option value="true">ظاهر في واجهة المتجر</option>
-                <option value="false">مخفي</option>
+                <option value="true">{t("ظاهر في واجهة المتجر")}</option>
+                <option value="false">{t("مخفي")}</option>
               </NativeSelect>
             </Field>
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={onClose} disabled={saveMutation.isPending}>
-              إلغاء
-            </Button>
+            <Button type="button" variant="secondary" onClick={onClose} disabled={saveMutation.isPending}>{t("إلغاء")}</Button>
             <Button type="submit" isLoading={saveMutation.isPending}>
-              {isEditing ? 'حفظ التعديلات' : 'إنشاء التصنيف'}
+              {isEditing ? t("حفظ التعديلات") : t("إنشاء التصنيف")}
             </Button>
           </DialogFooter>
         </form>

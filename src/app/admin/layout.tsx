@@ -15,8 +15,8 @@ import * as React from 'react';
  */
 export const metadata: Metadata = {
   title: {
-    default: 'الإدارة',
-    template: '%s · الإدارة',
+    default: 'Store Management System',
+    template: '%s · Store Management System',
   },
   // Belt and braces alongside `robots.txt`: an internal back-office must never be
   // indexed, even if a crawler reaches it from an external link.

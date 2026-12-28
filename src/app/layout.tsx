@@ -4,6 +4,8 @@ import * as React from 'react';
 
 import { Providers } from '@/components/providers';
 import { SITE_URL } from '@/lib/env';
+import { localeDirection } from '@/lib/i18n/locale';
+import { getServerLocale } from '@/lib/i18n/server-locale';
 
 import './globals.css';
 
@@ -16,14 +18,15 @@ import './globals.css';
  * a shell — their chrome is the most visible expression of the boundary the whole
  * application is built around. Each area mounts its own layout.
  *
+ * The request selects a language once from the manual choice or device preference.
+ * Server pages and the React provider use the same selection for this visitor.
+ *
  * ## Two fonts, one stack
  *
- * The application is Arabic-only, so the document is `lang="ar" dir="rtl"` and the
- * Arabic face (IBM Plex Sans Arabic) is the one that carries the interface. Inter is
- * kept *first* in the stack and only ever renders Latin script — product codes, the
- * configured currency symbol, e-mail addresses, Latin brand names. Because Inter's
- * latin subset carries no Arabic glyphs, Arabic characters fall through to the Arabic
- * face automatically; neither text needs a language-specific class anywhere.
+ * Inter carries Latin script (product codes, currency symbols, Latin brand names) and
+ * IBM Plex Sans Arabic carries Arabic. Inter is first in the stack and has no Arabic
+ * glyphs, so Arabic characters fall through to the Arabic face automatically — neither
+ * language needs a per-element font override.
  */
 
 const inter = Inter({
@@ -44,10 +47,10 @@ export const metadata: Metadata = {
   // images, the sitemap.
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'المتجر',
+    default: 'Store Management System',
     template: '%s',
   },
-  description: 'كتالوج المنتجات وإدارة المتجر.',
+  description: 'Product catalogue and store management — inventory, sales, purchasing and financial reporting.',
   formatDetection: {
     // A phone number in the footer should not become a blue link on iOS.
     telephone: false,
@@ -62,7 +65,9 @@ export const viewport = {
   themeColor: '#ffffff',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getServerLocale();
+
   return (
     /*
      * `data-scroll-behavior="smooth"` is the framework-supported companion to the
@@ -74,13 +79,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
      * because it cannot tell an intentional `smooth` from an accidental one.
      */
     <html
-      lang="ar"
-      dir="rtl"
+      lang={locale}
+      dir={localeDirection(locale)}
       data-scroll-behavior="smooth"
       className={`${inter.variable} ${arabic.variable}`}
     >
       <body className="min-h-dvh">
-        <Providers>{children}</Providers>
+        <Providers initialLocale={locale}>{children}</Providers>
       </body>
     </html>
   );

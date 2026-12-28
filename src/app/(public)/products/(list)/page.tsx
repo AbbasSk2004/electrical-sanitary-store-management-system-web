@@ -9,6 +9,7 @@ import {
   parseCatalogueSort,
   type CatalogueSort,
 } from '@/lib/catalogue';
+import { getServerTranslations } from '@/lib/i18n/server-locale';
 
 /**
  * The product catalogue.
@@ -62,6 +63,7 @@ function canonicalFor(params: {
 }
 
 export async function generateMetadata({ searchParams }: ProductsPageProps): Promise<Metadata> {
+  const { t } = await getServerTranslations();
   const params = await searchParams;
   const settings = await settingsApi.get();
 
@@ -70,8 +72,8 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
   const isSearch = Boolean(params.search?.trim());
 
   return {
-    title: isSearch ? `نتائج البحث: ${params.search}` : 'كل المنتجات',
-    description: `تصفّح كتالوج المنتجات الكامل في ${settings.storeName}. اطلب عبر واتساب.`,
+    title: isSearch ? t("نتائج البحث: {0}", [params.search]) : t("كل المنتجات"),
+    description: t("تصفّح كتالوج المنتجات الكامل في {0}. اطلب عبر واتساب.", [settings.storeName]),
     // A free-text search is deliberately *not* offered as content: it is an unbounded
     // set of thin, near-duplicate pages. It stays `follow` so the products it lists are
     // still crawled, and it is `noindex` rather than canonicalised so it cannot compete
@@ -82,6 +84,7 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
 }
 
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
+  const { t } = await getServerTranslations();
   const params = await searchParams;
 
   const sort = parseCatalogueSort(params.sort);
@@ -103,10 +106,10 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <header className="mb-6 space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-          {params.search ? `نتائج البحث عن «${params.search}»` : 'كل المنتجات'}
+          {params.search ? t("نتائج البحث عن «{0}»", [params.search]) : t("كل المنتجات")}
         </h1>
         <p className="text-sm text-slate-600">
-          {settings.tagline || 'مستلزمات كهربائية وصحية، متوفرة وجاهزة للاستلام.'}
+          {settings.tagline || t("مستلزمات كهربائية وصحية، متوفرة وجاهزة للاستلام.")}
         </p>
       </header>
 

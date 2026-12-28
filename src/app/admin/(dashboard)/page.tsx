@@ -25,6 +25,7 @@ import { adminApi } from '@/lib/api/admin';
 import { chartRange, describeRange, resolvePreset, utcOffsetMinutes } from '@/lib/dates';
 import { formatDate, formatMoney, formatNumber, formatRelativeDate } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * The dashboard.
@@ -44,6 +45,7 @@ import { useQuery } from '@tanstack/react-query';
  * must mean the owner's today, not the server's.
  */
 export default function DashboardPage() {
+  const { t, countLabel } = useTranslations();
   const { currencySymbol } = useSettings();
   const money = React.useCallback(
     (value: string | number | null | undefined) => formatMoney(value, currencySymbol),
@@ -67,6 +69,7 @@ export default function DashboardPage() {
         chartTo: chart.to,
         // Buckets the chart into the owner's local days rather than UTC days.
         utcOffsetMinutes: utcOffsetMinutes(),
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }),
     // The dashboard is the first screen after login; a short stale window means
     // navigating back to it is instant, while a save elsewhere still refreshes it.
@@ -78,11 +81,11 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="لوحة التحكم"
-        description={`اليوم، ${formatDate(new Date())}. الأرقام تغطي ${describeRange(today.from, today.to)}.`}
+        title={t("لوحة التحكم")}
+        description={t("اليوم، {0}. الأرقام تغطي {1}.", [formatDate(new Date()), describeRange(today.from, today.to)])}
         actions={
           <Button asChild variant="secondary">
-            <Link href="/admin/reports">فتح التقارير</Link>
+            <Link href="/admin/reports">{t("فتح التقارير")}</Link>
           </Button>
         }
       />
@@ -92,35 +95,35 @@ export default function DashboardPage() {
       ) : null}
 
       {/* ── Today ─────────────────────────────────────────────────────────── */}
-      <section aria-label="أرقام اليوم">
+      <section aria-label={t("أرقام اليوم")}>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
-            label="مبيعات اليوم"
-            value={money(data?.cards.sales)}
-            hint={data ? `تم تسجيل ${formatNumber(data.cards.saleCount)} عملية بيع` : undefined}
+            label={t("صافي مبيعات اليوم")}
+            value={money(data?.cards.netSales)}
+            hint={data ? t("المسجّل اليوم · {0}", [countLabel('sales', data.cards.saleCount)]) : undefined}
             icon={ShoppingCart}
             isLoading={dashboardQuery.isPending}
           />
           <StatCard
-            label="مشتريات اليوم"
-            value={money(data?.cards.purchases)}
-            hint="بضاعة دخلت المخزون"
+            label={t("صافي مشتريات اليوم")}
+            value={money(data?.cards.netPurchases)}
+            hint={t("بعد مرتجعات المشتريات")}
             icon={Truck}
             isLoading={dashboardQuery.isPending}
           />
           <StatCard
-            label="مصاريف اليوم"
+            label={t("مصاريف اليوم")}
             value={money(data?.cards.expenses)}
-            hint="تكاليف التشغيل"
+            hint={t("تكاليف التشغيل")}
             icon={Receipt}
             isLoading={dashboardQuery.isPending}
           />
           <StatCard
-            label="الربح الصافي اليوم"
+            label={t("الربح الصافي اليوم")}
             value={money(data?.cards.netProfit)}
             hint={
               data
-                ? `إجمالي ${money(data.cards.grossProfit)} − مصاريف ${money(data.cards.expenses)}`
+                ? t("إجمالي {0} − مصاريف {1}", [money(data.cards.grossProfit), money(data.cards.expenses)])
                 : undefined
             }
             icon={data && Number(data.cards.netProfit) < 0 ? TrendingDown : TrendingUp}
@@ -133,38 +136,38 @@ export default function DashboardPage() {
       </section>
 
       {/* ── Stock position ────────────────────────────────────────────────── */}
-      <section aria-label="وضع المخزون">
+      <section aria-label={t("وضع المخزون")}>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
-            label="قيمة المخزون"
+            label={t("قيمة المخزون")}
             value={money(data?.inventory.inventoryValue)}
-            hint="بالتكلفة — النقد المحتجز في المخزون"
+            hint={t("بالتكلفة — النقد المحتجز في المخزون")}
             icon={Warehouse}
             isLoading={dashboardQuery.isPending}
           />
           <StatCard
-            label="المنتجات"
+            label={t("المنتجات")}
             value={formatNumber(data?.inventory.totalProducts)}
             hint={
               data
-                ? `${formatNumber(data.inventory.totalUnits)} وحدة على الرف`
+                ? t("على الرف · {0}", [countLabel('units', data.inventory.totalUnits)])
                 : undefined
             }
             icon={Package}
             isLoading={dashboardQuery.isPending}
           />
           <StatCard
-            label="مخزون منخفض"
+            label={t("مخزون منخفض")}
             value={formatNumber(data?.inventory.lowStockCount)}
-            hint="عند حد إعادة الطلب أو أقل"
+            hint={t("عند حد إعادة الطلب أو أقل")}
             icon={AlertTriangle}
             tone={data && data.inventory.lowStockCount > 0 ? 'warning' : 'neutral'}
             isLoading={dashboardQuery.isPending}
           />
           <StatCard
-            label="نفد من المخزون"
+            label={t("نفد من المخزون")}
             value={formatNumber(data?.inventory.outOfStockCount)}
-            hint="لا يمكن بيعه حالياً"
+            hint={t("لا يمكن بيعه حالياً")}
             icon={Boxes}
             tone={data && data.inventory.outOfStockCount > 0 ? 'negative' : 'neutral'}
             isLoading={dashboardQuery.isPending}
@@ -177,10 +180,8 @@ export default function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <div>
-              <CardTitle>آخر 30 يوماً</CardTitle>
-              <p className="mt-0.5 text-sm text-slate-500">
-                المبيعات والمشتريات والمصاريف يوماً بيوم.
-              </p>
+              <CardTitle>{t("آخر 30 يوماً")}</CardTitle>
+              <p className="mt-0.5 text-sm text-slate-500">{t("المبيعات والمشتريات والمصاريف يوماً بيوم.")}</p>
             </div>
           </CardHeader>
           <CardContent>
@@ -190,12 +191,12 @@ export default function DashboardPage() {
               <TrendChart
                 points={(data?.chart ?? []).map((point) => ({
                   date: point.date,
-                  sales: Number(point.sales),
-                  purchases: Number(point.purchases),
+                  sales: Number(point.netSales),
+                  purchases: Number(point.netPurchases),
                   expenses: Number(point.expenses),
                 }))}
                 currencySymbol={currencySymbol}
-                emptyMessage="لا مبيعات ولا مشتريات ولا مصاريف مسجّلة خلال آخر 30 يوماً."
+                emptyMessage={t("لا مبيعات ولا مشتريات ولا مصاريف مسجّلة خلال آخر 30 يوماً.")}
               />
             )}
           </CardContent>
@@ -203,15 +204,15 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>يحتاج إلى متابعة</CardTitle>
+            <CardTitle>{t("يحتاج إلى متابعة")}</CardTitle>
           </CardHeader>
           <CardContent className="px-0 pb-2">
             {dashboardQuery.isPending ? (
               <LoadingBlock lines={4} />
             ) : (data?.lowStock.length ?? 0) === 0 ? (
               <EmptyState
-                title="لا شيء على وشك النفاد"
-                description="كل المنتجات فوق حد إعادة الطلب."
+                title={t("لا شيء على وشك النفاد")}
+                description={t("كل المنتجات فوق حد إعادة الطلب.")}
                 className="py-8"
               />
             ) : (
@@ -225,8 +226,7 @@ export default function DashboardPage() {
                       >
                         {item.name}
                       </Link>
-                      <p className="text-xs text-slate-500">
-                        بقي {item.stockQuantity} · إعادة الطلب عند {item.minimumStock}
+                      <p className="text-xs text-slate-500">{t("بقي")}{item.stockQuantity}{t("· إعادة الطلب عند")}{item.minimumStock}
                       </p>
                     </div>
                     <Badge tone={item.stockQuantity <= 0 ? 'danger' : 'warning'}>
@@ -244,15 +244,15 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>الأكثر مبيعاً (30 يوماً)</CardTitle>
+            <CardTitle>{t("الأكثر مبيعاً (30 يوماً)")}</CardTitle>
           </CardHeader>
           <CardContent className="px-0 pb-2">
             {dashboardQuery.isPending ? (
               <LoadingBlock lines={5} />
             ) : (data?.topProducts.length ?? 0) === 0 ? (
               <EmptyState
-                title="لا مبيعات بعد"
-                description="تظهر الأكثر مبيعاً بعد تسجيل أول عملية بيع."
+                title={t("لا مبيعات بعد")}
+                description={t("تظهر الأكثر مبيعاً بعد تسجيل أول عملية بيع.")}
                 className="py-8"
               />
             ) : (
@@ -270,15 +270,13 @@ export default function DashboardPage() {
                         {product.name}
                       </Link>
                       <p className="text-xs text-slate-500">
-                        {formatNumber(product.unitsSold)} {product.unit} مباعة
-                      </p>
+                        {formatNumber(product.unitsSold)} {product.unit} {t("مباعة")}</p>
                     </div>
                     <div className="shrink-0 text-end">
                       <p className="text-sm font-medium tabular text-slate-900">
                         {money(product.revenue)}
                       </p>
-                      <p className="text-xs tabular text-emerald-700">
-                        ربح {money(product.grossProfit)}
+                      <p className="text-xs tabular text-emerald-700">{t("ربح")}{money(product.grossProfit)}
                       </p>
                     </div>
                   </li>
@@ -290,25 +288,23 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader className="sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle>أحدث المبيعات</CardTitle>
+            <CardTitle>{t("أحدث المبيعات")}</CardTitle>
             <Link
               href="/admin/sales"
               className="text-sm font-medium text-brand-700 hover:underline"
-            >
-              عرض الكل
-            </Link>
+            >{t("عرض الكل")}</Link>
           </CardHeader>
           <CardContent className="px-0 pb-2">
             {dashboardQuery.isPending ? (
               <LoadingBlock lines={5} />
             ) : (data?.recentSales.length ?? 0) === 0 ? (
               <EmptyState
-                title="لا مبيعات مسجّلة"
-                description="سجّل عملية بيع وستظهر هنا."
+                title={t("لا مبيعات مسجّلة")}
+                description={t("سجّل عملية بيع وستظهر هنا.")}
                 className="py-8"
                 action={
                   <Button asChild size="sm">
-                    <Link href="/admin/sales/new">تسجيل عملية بيع</Link>
+                    <Link href="/admin/sales/new">{t("تسجيل عملية بيع")}</Link>
                   </Button>
                 }
               />
@@ -325,9 +321,8 @@ export default function DashboardPage() {
                           {formatRelativeDate(sale.saleDate)}
                         </p>
                         <p className="text-xs text-slate-500">
-                          {formatNumber(sale.lineCount)} بند ·{' '}
-                          {formatNumber(sale.totalUnits)} وحدة
-                        </p>
+                          {countLabel('lines', sale.lineCount)} ·{' '}
+                          {countLabel('units', sale.totalUnits)}</p>
                       </div>
                       <p className="shrink-0 text-sm font-medium tabular text-slate-900">
                         {money(sale.totalAmount)}
@@ -345,15 +340,15 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>أحدث المشتريات</CardTitle>
+            <CardTitle>{t("أحدث المشتريات")}</CardTitle>
           </CardHeader>
           <CardContent className="px-0 pb-2">
             {dashboardQuery.isPending ? (
               <LoadingBlock lines={4} />
             ) : (data?.recentPurchases.length ?? 0) === 0 ? (
               <EmptyState
-                title="لا مشتريات مسجّلة"
-                description="البضاعة المشتراة من مورّد تظهر هنا."
+                title={t("لا مشتريات مسجّلة")}
+                description={t("البضاعة المشتراة من مورّد تظهر هنا.")}
                 className="py-8"
               />
             ) : (
@@ -366,12 +361,11 @@ export default function DashboardPage() {
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-slate-800">
-                          {purchase.supplierName ?? 'مورّد غير معروف'}
+                          {purchase.supplierName ?? t("مورّد غير معروف")}
                         </p>
                         <p className="text-xs text-slate-500">
                           {formatRelativeDate(purchase.purchaseDate)} ·{' '}
-                          {formatNumber(purchase.totalUnits)} وحدة
-                        </p>
+                          {countLabel('units', purchase.totalUnits)}</p>
                       </div>
                       <p className="shrink-0 text-sm font-medium tabular text-slate-900">
                         {money(purchase.totalAmount)}
@@ -386,15 +380,15 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>أحدث المصاريف</CardTitle>
+            <CardTitle>{t("أحدث المصاريف")}</CardTitle>
           </CardHeader>
           <CardContent className="px-0 pb-2">
             {dashboardQuery.isPending ? (
               <LoadingBlock lines={4} />
             ) : (data?.recentExpenses.length ?? 0) === 0 ? (
               <EmptyState
-                title="لا مصاريف مسجّلة"
-                description="الإيجار والفواتير وباقي التكاليف تظهر هنا."
+                title={t("لا مصاريف مسجّلة")}
+                description={t("الإيجار والفواتير وباقي التكاليف تظهر هنا.")}
                 className="py-8"
               />
             ) : (
@@ -406,7 +400,7 @@ export default function DashboardPage() {
                         {expense.description}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {expense.categoryName ?? 'غير مصنّف'} ·{' '}
+                        {expense.categoryName ?? t("غير مصنّف")} ·{' '}
                         {formatRelativeDate(expense.expenseDate)}
                       </p>
                     </div>

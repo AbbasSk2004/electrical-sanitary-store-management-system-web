@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/input';
+import { useTranslations } from '@/lib/i18n/client';
 import type { PublicCategory } from '@/types/api';
 
 /**
@@ -26,6 +27,7 @@ import type { PublicCategory } from '@/types/api';
  * return to the first page, and any page number would otherwise be carried along.
  */
 
+/** Labels are translation keys — render them through `t(...)`. */
 const SORT_OPTIONS = [
   { value: 'newest', label: 'الأحدث أولاً' },
   { value: 'name', label: 'الاسم أبجدياً' },
@@ -54,6 +56,7 @@ export function CatalogueFilters({
   hideCategoryFilter = false,
   summary,
 }: CatalogueFiltersProps) {
+  const { t } = useTranslations();
   const formRef = React.useRef<HTMLFormElement>(null);
   const [searchValue, setSearchValue] = React.useState(current.search ?? '');
 
@@ -68,7 +71,7 @@ export function CatalogueFilters({
       method="get"
       role="search"
       className="space-y-3"
-      aria-label="تصفية المنتجات"
+      aria-label={t('تصفية المنتجات')}
     >
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
@@ -81,8 +84,8 @@ export function CatalogueFilters({
             name="search"
             value={searchValue}
             onChange={(event) => setSearchValue(event.target.value)}
-            placeholder="ابحث بالاسم أو رمز المنتج…"
-            aria-label="ابحث عن منتجات"
+            placeholder={t('ابحث بالاسم أو رمز المنتج…')}
+            aria-label={t('ابحث عن منتجات')}
             className="h-11 w-full rounded-lg border border-slate-300 bg-white ps-9 pe-3 text-base text-slate-900 shadow-sm transition-colors placeholder:text-slate-400 hover:border-slate-400 focus-visible:border-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/20 sm:h-10 sm:text-sm"
           />
         </div>
@@ -92,10 +95,10 @@ export function CatalogueFilters({
             name="categorySlug"
             defaultValue={current.categorySlug ?? ''}
             onChange={submitNow}
-            aria-label="تصفية حسب التصنيف"
+            aria-label={t('تصفية حسب التصنيف')}
             className="sm:w-52"
           >
-            <option value="">كل التصنيفات</option>
+            <option value="">{t('كل التصنيفات')}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.slug}>
                 {category.name}
@@ -108,12 +111,12 @@ export function CatalogueFilters({
           name="sort"
           defaultValue={current.sort ?? 'newest'}
           onChange={submitNow}
-          aria-label="ترتيب المنتجات"
+          aria-label={t('ترتيب المنتجات')}
           className="sm:w-48"
         >
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {t(option.label)}
             </option>
           ))}
         </NativeSelect>
@@ -121,7 +124,7 @@ export function CatalogueFilters({
         {/* The only control that needs a visible button: a text field cannot be
             submitted on change, because typing is not a decision. */}
         <Button type="submit" className="sm:w-auto">
-          بحث
+          {t('بحث')}
         </Button>
       </div>
 
@@ -132,7 +135,7 @@ export function CatalogueFilters({
           <Button asChild variant="ghost" size="sm" icon={<X className="h-3.5 w-3.5" />}>
             {/* Clearing means going back to the bare URL, which is also the only
                 way to drop the category filter on a category page. */}
-            <a href={action}>مسح عوامل التصفية</a>
+            <a href={action}>{t('مسح عوامل التصفية')}</a>
           </Button>
         ) : null}
       </div>

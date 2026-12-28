@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ProductImage } from '@/components/public/product-image';
 import { EmptyState } from '@/components/ui/feedback';
 import { categoriesApi, settingsApi } from '@/lib/api/public';
+import { getServerTranslations } from '@/lib/i18n/server-locale';
 
 /**
  * The category index.
@@ -14,34 +15,32 @@ import { categoriesApi, settingsApi } from '@/lib/api/public';
  * used when the owner has set one, and are decorative — the name carries the meaning.
  */
 export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations();
   const settings = await settingsApi.get();
 
   return {
-    title: 'التصنيفات',
-    description: `كل تصنيفات المنتجات المتوفرة في ${settings.storeName}.`,
+    title: t("التصنيفات"),
+    description: t("كل تصنيفات المنتجات المتوفرة في {0}.", [settings.storeName]),
     alternates: { canonical: '/categories' },
   };
 }
 
 export default async function CategoriesPage() {
+  const { t, countLabel } = await getServerTranslations();
   const categories = await categoriesApi.list();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <header className="mb-6 space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-          التصنيفات
-        </h1>
-        <p className="text-sm text-slate-600">
-          كل ما نوفّره، مرتّب بالطريقة التي تُخطَّط بها الورشة.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{t("التصنيفات")}</h1>
+        <p className="text-sm text-slate-600">{t("كل ما نوفّره، مرتّب بالطريقة التي تُخطَّط بها الورشة.")}</p>
       </header>
 
       {categories.length === 0 ? (
         <div className="rounded-[var(--radius-card)] border border-slate-200 bg-white">
           <EmptyState
-            title="لا تصنيفات بعد"
-            description="يجري إعداد الكتالوج حالياً. يرجى المحاولة بعد قليل."
+            title={t("لا تصنيفات بعد")}
+            description={t("يجري إعداد الكتالوج حالياً. يرجى المحاولة بعد قليل.")}
           />
         </div>
       ) : (
@@ -73,7 +72,7 @@ export default async function CategoriesPage() {
                   </p>
                 ) : null}
                 <p className="mt-1 text-xs font-medium text-slate-400">
-                  {category.productCount} {category.productCount === 1 ? 'منتج' : 'منتجات'}
+                  {countLabel('products', category.productCount)}
                 </p>
               </div>
 

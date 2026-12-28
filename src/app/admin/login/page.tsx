@@ -1,16 +1,20 @@
 'use client';
 
-import { LogIn, Store } from 'lucide-react';
+import Link from 'next/link';
+import { LogIn } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
 
+import { LanguageToggle } from '@/components/language-toggle';
+import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { adminApi } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api/api';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Admin sign-in.
@@ -33,6 +37,7 @@ import { ApiError } from '@/lib/api/api';
  * machinery than content.
  */
 export default function AdminLoginPage() {
+  const { t } = useTranslations();
   const router = useRouter();
   const [username, setUsername] = React.useState('');
   const [password, setPassword] = React.useState('');
@@ -46,7 +51,7 @@ export default function AdminLoginPage() {
 
     try {
       await adminApi.auth.login({ username, password });
-      toast.success('تم تسجيل الدخول');
+      toast.success(t("تم تسجيل الدخول"));
       // Navigate directly to /admin. The AdminShell's useSession() hook calls
       // GET /api/admin/auth/me on mount, which validates the session cookie the
       // browser just stored and gates the shell behind it. No extra refresh is
@@ -58,7 +63,7 @@ export default function AdminLoginPage() {
       const message =
         caught instanceof ApiError
           ? caught.message
-          : 'تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.';
+          : t("تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.");
 
       setError(message);
       // Clear the password so a retry does not resubmit a typo unchanged.
@@ -72,17 +77,16 @@ export default function AdminLoginPage() {
     <div className="flex min-h-dvh items-center justify-center bg-canvas px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <Store className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <h1 className="text-lg font-semibold tracking-tight text-slate-900">إدارة المتجر</h1>
-          <p className="text-sm text-slate-500">سجّل الدخول لإدارة المتجر.</p>
+          <LanguageToggle className="mb-2" />
+          <BrandMark size={44} />
+          <h1 className="text-lg font-semibold tracking-tight text-slate-900">Store Management System</h1>
+          <p className="text-sm text-slate-500">{t("سجّل الدخول لإدارة المتجر.")}</p>
         </div>
 
         <Card>
           <CardContent className="py-5">
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              <Field label="اسم المستخدم" htmlFor="username" required>
+              <Field label={t("اسم المستخدم")} htmlFor="username" required>
                 <Input
                   id="username"
                   name="username"
@@ -99,7 +103,7 @@ export default function AdminLoginPage() {
                 />
               </Field>
 
-              <Field label="كلمة المرور" htmlFor="password" required>
+              <Field label={t("كلمة المرور")} htmlFor="password" required>
                 <Input
                   id="password"
                   name="password"
@@ -127,20 +131,13 @@ export default function AdminLoginPage() {
                 size="lg"
                 isLoading={isSubmitting}
                 icon={<LogIn className="h-4 w-4" />}
-              >
-                تسجيل الدخول
-              </Button>
+              >{t("تسجيل الدخول")}</Button>
             </form>
           </CardContent>
         </Card>
 
-        <p className="mt-5 text-center text-xs leading-relaxed text-slate-400">
-          هذه المنطقة مخصّصة لصاحب المتجر. الزبائن يطلبون عبر{' '}
-          <a href="/" className="underline underline-offset-2 hover:text-slate-600">
-            المتجر الإلكتروني
-          </a>{' '}
-          وعبر واتساب.
-        </p>
+        <p className="mt-5 text-center text-xs leading-relaxed text-slate-400">{t("هذه المنطقة مخصّصة لصاحب المتجر. الزبائن يطلبون عبر")}{' '}
+          <Link href="/" className="underline underline-offset-2 hover:text-slate-600">{t("المتجر الإلكتروني")}</Link>{' '}{t("وعبر واتساب.")}</p>
       </div>
     </div>
   );

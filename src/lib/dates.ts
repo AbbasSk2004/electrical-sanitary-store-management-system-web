@@ -13,6 +13,9 @@
  * moves or a customer travels.
  */
 
+import { getLocale, t } from './i18n';
+import { dateLocale } from './i18n/locale';
+
 export type RangePresetKey =
   | 'today'
   | 'yesterday'
@@ -31,6 +34,10 @@ export interface DateRange {
   to: string;
 }
 
+/**
+ * Preset labels are translation keys — render them through `t(...)` so the list
+ * follows the active locale instead of freezing the language at module load.
+ */
 export const RANGE_PRESETS: Array<{ key: RangePresetKey; label: string }> = [
   { key: 'today', label: 'اليوم' },
   { key: 'yesterday', label: 'أمس' },
@@ -138,17 +145,15 @@ export function utcOffsetMinutes(now = new Date()): number {
   return -now.getTimezoneOffset();
 }
 
-/** The same date convention as `lib/format.ts`: Arabic months, Latin digits. */
-const DATE_LOCALE = 'ar-LB-u-nu-latn';
-
-/** `1 أيلول 2026 – 30 أيلول 2026`, or `كل الفترات` when no bounds were given. */
+/** `1 Sept 2026 – 30 Sept 2026` (English) or Arabic in Arabic mode, or `All time`
+ *  when no bounds were given. */
 export function describeRange(from?: string | null, to?: string | null): string {
   if (!from && !to) {
-    return 'كل الفترات';
+    return t('كل الفترات');
   }
 
   const format = (value: string): string =>
-    new Date(value).toLocaleDateString(DATE_LOCALE, {
+    new Date(value).toLocaleDateString(dateLocale(getLocale()), {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -166,15 +171,15 @@ export function describeRange(from?: string | null, to?: string | null): string 
     return `${format(from)} – ${format(to)}`;
   }
 
-  return from ? `من ${format(from)}` : `حتى ${format(to as string)}`;
+  return from ? t('من {0}', [format(from)]) : t('حتى {0}', [format(to as string)]);
 }
 
-/** `1 أيلول` for a chart axis label. */
+/** `1 Sept` for a chart axis label. */
 export function shortDayLabel(isoDay: string): string {
   // The API already bucketed this into a local calendar day, so parse it as a
   // plain date rather than letting `new Date()` reinterpret it as UTC midnight.
   const [year, month, day] = isoDay.split('-').map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(DATE_LOCALE, {
+  return new Date(year, month - 1, day).toLocaleDateString(dateLocale(getLocale()), {
     day: 'numeric',
     month: 'short',
   });

@@ -22,7 +22,9 @@ next-env.d.ts
 # ---- Test coverage ----
 coverage/
 .nyc_output/
-
+.playwright-cli/
+AGENTS.md
+CLAUDE.md
 # ---- Logs ----
 *.log
 npm-debug.log*

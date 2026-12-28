@@ -4,6 +4,8 @@ import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
+import { useTranslations } from '@/lib/i18n/client';
+import { localeDirection } from '@/lib/i18n/locale';
 
 /**
  * Row-action menu.
@@ -19,18 +21,19 @@ import { cn } from '@/lib/utils';
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
 /**
- * The menu root, pinned to right-to-left.
+ * The menu root, pinned to the active interface direction.
  *
  * Radix resolves a content `align` of `start`/`end` against its own direction
  * context, which defaults to left-to-right **regardless of the document's `dir`**.
- * Fixing it here — once — is what keeps `align="end"` meaning "the trailing edge,
- * which is the left in this application" rather than opening the row menu off the
- * screen. Doing it at the root also means no caller has to remember.
+ * Fixing it here — once — is what keeps `align="end"` meaning "the trailing edge"
+ * in both languages rather than opening the row menu off the screen. Doing it at
+ * the root also means no caller has to remember.
  */
 export function DropdownMenu({
   ...props
 }: React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root dir="rtl" {...props} />;
+  const { locale } = useTranslations();
+  return <DropdownMenuPrimitive.Root dir={localeDirection(locale)} {...props} />;
 }
 
 export const DropdownMenuContent = React.forwardRef<

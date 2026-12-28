@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { settingsApi } from '@/lib/api/public';
 import { generalEnquiryMessage, whatsappLink } from '@/lib/whatsapp';
+import { getServerTranslations } from '@/lib/i18n/server-locale';
 
 /**
  * Contact and visiting information.
@@ -14,30 +15,32 @@ import { generalEnquiryMessage, whatsappLink } from '@/lib/whatsapp';
  * kilobytes to a page whose whole job is to display four lines of text.
  */
 export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslations();
   const settings = await settingsApi.get();
 
   return {
-    title: 'تواصل وساعات العمل',
-    description: `العنوان ورقم الهاتف وساعات العمل وواتساب ${settings.storeName}.`,
+    title: t("تواصل وساعات العمل"),
+    description: t("العنوان ورقم الهاتف وساعات العمل وواتساب {0}.", [settings.storeName]),
     alternates: { canonical: '/contact' },
   };
 }
 
 export default async function ContactPage() {
+  const { t } = await getServerTranslations();
   const settings = await settingsApi.get();
   const whatsappConfigured = settings.whatsappNumber.trim().length > 0;
 
   const details = [
     settings.address
-      ? { icon: MapPin, label: 'العنوان', value: settings.address }
+      ? { icon: MapPin, label: t("العنوان"), value: settings.address }
       : null,
     settings.openingHours
-      ? { icon: Clock, label: 'ساعات العمل', value: settings.openingHours }
+      ? { icon: Clock, label: t("ساعات العمل"), value: settings.openingHours }
       : null,
     settings.phone
       ? {
           icon: Phone,
-          label: 'الهاتف',
+          label: t("الهاتف"),
           value: settings.phone,
           href: `tel:${settings.phone.replace(/\s/g, '')}`,
         }
@@ -45,7 +48,7 @@ export default async function ContactPage() {
     settings.email
       ? {
           icon: Mail,
-          label: 'البريد الإلكتروني',
+          label: t("البريد الإلكتروني"),
           value: settings.email,
           href: `mailto:${settings.email}`,
         }
@@ -55,37 +58,29 @@ export default async function ContactPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
       <header className="space-y-2 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-          تواصل معنا
-        </h1>
-        <p className="text-sm leading-relaxed text-slate-600">
-          أسرع طريقة للوصول إلينا هي واتساب — نرد عادةً خلال دقائق في ساعات العمل.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{t("تواصل معنا")}</h1>
+        <p className="text-sm leading-relaxed text-slate-600">{t("أسرع طريقة للوصول إلينا هي واتساب — نرد عادةً خلال دقائق في ساعات العمل.")}</p>
       </header>
 
       {whatsappConfigured ? (
         <div className="mt-8">
           <a
-            href={whatsappLink(settings.whatsappNumber, generalEnquiryMessage(settings.storeName))}
+            href={whatsappLink(settings.whatsappNumber, generalEnquiryMessage(t, settings.storeName))}
             target="_blank"
             rel="noopener noreferrer"
             className="flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-whatsapp text-base font-medium text-white transition-colors hover:bg-whatsapp-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-whatsapp focus-visible:ring-offset-2"
           >
-            <MessageCircle className="h-5 w-5" aria-hidden="true" />
-            راسلنا على واتساب
-          </a>
+            <MessageCircle className="h-5 w-5" aria-hidden="true" />{t("راسلنا على واتساب")}</a>
         </div>
       ) : null}
 
       <Card className="mt-8">
         <CardHeader>
-          <CardTitle>معلومات المتجر</CardTitle>
+          <CardTitle>{t("معلومات المتجر")}</CardTitle>
         </CardHeader>
         <CardContent>
           {details.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              لم ينشر المتجر معلومات التواصل بعد.
-            </p>
+            <p className="text-sm text-slate-500">{t("لم ينشر المتجر معلومات التواصل بعد.")}</p>
           ) : (
             <dl className="divide-y divide-slate-100">
               {details.map((detail) => (
@@ -115,21 +110,13 @@ export default async function ContactPage() {
 
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle>كيف تتم عملية الطلب</CardTitle>
+          <CardTitle>{t("كيف تتم عملية الطلب")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm leading-relaxed text-slate-600">
-          <p>
-            تصفّح الكتالوج، وافتح المنتج الذي تريده واضغط{' '}
-            <span className="font-medium text-slate-800">اطلب عبر واتساب</span>. تُكتب الرسالة
-            نيابةً عنك، مع رمز المنتج والسعر المعروض.
-          </p>
-          <p>
-            نؤكد لك التوفّر والسعر النهائي ومدة التحضير. لا يُحصَّل أي مبلغ عبر الموقع.
-          </p>
-          <p>
-            الاستلام من المتجر، أو اسأل عن التوصيل للطلبات الأكبر. الدفع نقداً عند الاستلام أو
-            التوصيل.
-          </p>
+          <p>{t("تصفّح الكتالوج، وافتح المنتج الذي تريده واضغط")}{' '}
+            <span className="font-medium text-slate-800">{t("اطلب عبر واتساب")}</span>{t(". تُكتب الرسالة نيابةً عنك، مع رمز المنتج والسعر المعروض.")}</p>
+          <p>{t("نؤكد لك التوفّر والسعر النهائي ومدة التحضير. لا يُحصَّل أي مبلغ عبر الموقع.")}</p>
+          <p>{t("الاستلام من المتجر، أو اسأل عن التوصيل للطلبات الأكبر. الدفع نقداً عند الاستلام أو التوصيل.")}</p>
         </CardContent>
       </Card>
     </div>

@@ -23,7 +23,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import * as React from 'react';
 
+import { BrandMark } from '@/components/brand-mark';
 import { ProfileDialog } from '@/components/admin/profile-dialog';
+import { LanguageToggle } from '@/components/language-toggle';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -35,6 +37,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/feedback';
 import { useSession } from '@/lib/auth/use-session';
+import { useTranslations } from '@/lib/i18n/client';
 import { cn } from '@/lib/utils';
 
 /**
@@ -135,6 +138,7 @@ function isActivePath(pathname: string, item: NavItem): boolean {
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslations();
   const { profile, isLoading, isAuthenticated, signOut, isSigningOut } = useSession();
   const pathname = usePathname();
   const router = useRouter();
@@ -149,9 +153,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   }, [isLoading, isAuthenticated, router]);
 
-  React.useEffect(() => {
+  const [lastPath, setLastPath] = React.useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
     setDrawerOpen(false);
-  }, [pathname]);
+  }
 
   if (isLoading) {
     return <AdminShellSkeleton />;
@@ -176,7 +182,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       {/* ── Desktop sidebar ─────────────────────────────────────────────────── */}
       <aside className="hidden w-64 shrink-0 border-e border-slate-200 bg-white lg:flex lg:h-dvh lg:flex-col">
         <SidebarBrand />
-        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="التنقل في لوحة التحكم">
+        <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t("التنقل في لوحة التحكم")}>
           <NavSections pathname={pathname} />
         </nav>
         <SidebarFooter onSignOut={signOut} isSigningOut={isSigningOut} />
@@ -189,12 +195,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             type="button"
             className="absolute inset-0 h-full w-full bg-slate-900/40 backdrop-blur-[2px]"
             onClick={() => setDrawerOpen(false)}
-            aria-label="إغلاق القائمة"
+            aria-label={t("إغلاق القائمة")}
           />
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="التنقل في لوحة التحكم"
+            aria-label={t("التنقل في لوحة التحكم")}
             className="relative flex h-full w-[85vw] max-w-xs flex-col border-e border-slate-200 bg-white"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pe-2">
@@ -203,13 +209,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 className="rounded-md p-2 text-slate-500 hover:bg-slate-100"
-                aria-label="إغلاق القائمة"
+                aria-label={t("إغلاق القائمة")}
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="التنقل في لوحة التحكم">
+            <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t("التنقل في لوحة التحكم")}>
               <NavSections pathname={pathname} />
             </nav>
 
@@ -227,16 +233,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setDrawerOpen(true)}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 lg:hidden"
-            aria-label="فتح القائمة"
+            aria-label={t("فتح القائمة")}
           >
             <Menu className="h-5 w-5" />
           </button>
 
           <div className="min-w-0 flex-1" />
 
+          <LanguageToggle />
+
           <Button asChild variant="secondary" size="sm" className="hidden sm:inline-flex">
             <Link href="/" target="_blank" rel="noopener noreferrer">
-              عرض المتجر
+              {t("عرض المتجر")}
             </Link>
           </Button>
 
@@ -245,7 +253,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 className="flex h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100"
-                aria-label="قائمة الحساب"
+                aria-label={t("قائمة الحساب")}
               >
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
                   {(profile?.username ?? '?').charAt(0).toUpperCase()}
@@ -261,12 +269,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setProfileOpen(true)}>
                 <UserCog className="h-4 w-4" aria-hidden="true" />
-                تعديل الملف الشخصي
+                {t("تعديل الملف الشخصي")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => void signOut()} disabled={isSigningOut}>
                 <LogOut className="h-4 w-4" aria-hidden="true" />
-                تسجيل الخروج
+                {t("تسجيل الخروج")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -278,6 +286,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <ProfileDialog
+        key={profileOpen ? profile?.id ?? "open" : "closed"}
         open={profileOpen}
         profile={profile}
         onClose={() => setProfileOpen(false)}
@@ -292,23 +301,23 @@ function SidebarBrand() {
       href="/admin"
       className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-100 px-4"
     >
-      {/* A glyph rather than a monogram: the shop's name is Arabic, so a Latin
-          initial would be an arbitrary letter in the middle of an Arabic interface. */}
-      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white">
-        <Store className="h-3.5 w-3.5" aria-hidden="true" />
+      {/* The original storefront mark — not a letter monogram. */}
+      <BrandMark size={28} />
+      <span className="truncate text-sm font-semibold tracking-tight text-slate-900">
+        Store Management System
       </span>
-      <span className="text-sm font-semibold tracking-tight text-slate-900">إدارة المتجر</span>
     </Link>
   );
 }
 
 function NavSections({ pathname }: { pathname: string }) {
+  const { t } = useTranslations();
   return (
     <div className="space-y-5">
       {ADMIN_NAV.map((section) => (
         <div key={section.label}>
           <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            {section.label}
+            {t(section.label)}
           </p>
           <ul className="space-y-0.5">
             {section.items.map((item) => {
@@ -330,7 +339,7 @@ function NavSections({ pathname }: { pathname: string }) {
                       className={cn('h-4 w-4 shrink-0', active ? 'text-white' : 'text-slate-400')}
                       aria-hidden="true"
                     />
-                    {item.label}
+                    {t(item.label)}
                   </Link>
                 </li>
               );
@@ -349,6 +358,7 @@ function SidebarFooter({
   onSignOut: () => Promise<void>;
   isSigningOut: boolean;
 }) {
+  const { t } = useTranslations();
   return (
     <div className="border-t border-slate-100 p-3">
       <Button
@@ -358,7 +368,7 @@ function SidebarFooter({
         isLoading={isSigningOut}
         icon={<LogOut className="h-4 w-4" />}
       >
-        تسجيل الخروج
+        {t("تسجيل الخروج")}
       </Button>
     </div>
   );

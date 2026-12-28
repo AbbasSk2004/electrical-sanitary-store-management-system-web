@@ -9,20 +9,23 @@ import * as React from 'react';
  * it is revoked. This hook puts the create and the revoke in one place so no
  * screen can add a preview and forget the cleanup.
  */
+function createPreview(file: File | null) {
+  let url: string | null = null;
+  return {
+    snapshot: () => url,
+    subscribe: () => {
+      if (!file) return () => {};
+      const current = URL.createObjectURL(file);
+      url = current;
+      return () => {
+        URL.revokeObjectURL(current);
+        url = null;
+      };
+    },
+  };
+}
+
 export function useObjectUrl(file: File | null): string | null {
-  const [url, setUrl] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!file) {
-      setUrl(null);
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(file);
-    setUrl(objectUrl);
-
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
-
-  return url;
+  const preview = React.useMemo(() => createPreview(file), [file]);
+  return React.useSyncExternalStore(preview.subscribe, preview.snapshot, () => null);
 }

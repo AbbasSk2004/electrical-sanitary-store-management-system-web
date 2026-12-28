@@ -1,5 +1,10 @@
 'use client';
 
+import { ReturnLines } from '@/components/admin/return-lines';
+import { invalidateStock } from '@/lib/api/admin/invalidate';
+import { stockWriteError, useStockWrite } from '@/lib/api/admin/use-stock-write';
+import { previewReturn, remainingUnits } from '@/lib/decimal-input';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
@@ -33,7 +38,6 @@ import {
   TableScroll,
 } from '@/components/ui/table';
 import { adminApi } from '@/lib/api/admin';
-import { ApiError } from '@/lib/api/api';
 import {
   dateInputToInstant,
   formatDate,
@@ -43,6 +47,7 @@ import {
   todayInputValue,
 } from '@/lib/format';
 import type { PurchaseDetail } from '@/types/api';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * A saved purchase.
@@ -53,6 +58,7 @@ import type { PurchaseDetail } from '@/types/api';
  * corrected by returning goods, which leaves both documents visible.
  */
 export default function PurchaseDetailPage() {
+  const { t, countLabel } = useTranslations();
   const params = useParams<{ id: string }>();
   const purchaseId = params.id;
   const { currencySymbol } = useSettings();
@@ -71,7 +77,7 @@ export default function PurchaseDetailPage() {
   if (purchaseQuery.isPending) {
     return (
       <>
-        <PageHeader title="عملية شراء" description="جارٍ التحميل…" />
+        <PageHeader title={t("عملية شراء")} description={t("جارٍ التحميل…")} />
         <Card>
           <LoadingBlock lines={6} />
         </Card>
@@ -82,7 +88,7 @@ export default function PurchaseDetailPage() {
   if (purchaseQuery.isError) {
     return (
       <>
-        <PageHeader title="عملية شراء" />
+        <PageHeader title={t("عملية شراء")} />
         <QueryError error={purchaseQuery.error} onRetry={() => void purchaseQuery.refetch()} />
       </>
     );
@@ -97,20 +103,20 @@ export default function PurchaseDetailPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title={`عملية شراء ${formatDate(purchase.purchaseDate)}`}
-        description={`${purchase.supplier?.name ?? 'مورّد غير معروف'} · سُجّلت ${formatDateTime(purchase.createdAt)} · ${formatNumber(purchase.totalUnits)} وحدة`}
+        title={t("عملية شراء {0}", [formatDate(purchase.purchaseDate)])}
+        description={t("{0} · سُجّلت {1} · {2}", [purchase.supplier?.name ?? t('مورّد غير معروف'), formatDateTime(purchase.createdAt), countLabel('units', purchase.totalUnits)])}
         actions={
           <>
             <Button asChild variant="secondary" icon={<ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />}>
-              <Link href="/admin/purchases">كل المشتريات</Link>
+              <Link href="/admin/purchases">{t("كل المشتريات")}</Link>
             </Button>
-            <Button
-              variant="secondary"
-              icon={<RotateCcw className="h-4 w-4" />}
-              onClick={() => setReturnOpen(true)}
-            >
-              إرجاع إلى المورّد
-            </Button>
+            {purchase.items.some((item) => remainingUnits(item) > 0) ? (
+              <Button
+                variant="secondary"
+                icon={<RotateCcw className="h-4 w-4" />}
+                onClick={() => setReturnOpen(true)}
+              >{t("إرجاع إلى المورّد")}</Button>
+            ) : null}
           </>
         }
       />
@@ -118,17 +124,17 @@ export default function PurchaseDetailPage() {
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>البنود</CardTitle>
+            <CardTitle>{t("البنود")}</CardTitle>
           </CardHeader>
 
           <TableScroll>
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>المنتج</TableHeaderCell>
-                  <TableHeaderCell numeric>الكمية</TableHeaderCell>
-                  <TableHeaderCell numeric>تكلفة الوحدة</TableHeaderCell>
-                  <TableHeaderCell numeric>إجمالي البند</TableHeaderCell>
+                  <TableHeaderCell>{t("المنتج")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("الكمية")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("تكلفة الوحدة")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("إجمالي البند")}</TableHeaderCell>
                 </TableRow>
               </TableHead>
 
@@ -143,7 +149,7 @@ export default function PurchaseDetailPage() {
                         {item.productName}
                       </Link>
                       <p className="text-xs text-slate-500">
-                        {item.productSku ?? 'بدون رمز'} · {item.productUnit}
+                        {item.productSku ?? t("بدون رمز")} · {item.productUnit}
                       </p>
                     </TableCell>
 
@@ -172,23 +178,23 @@ export default function PurchaseDetailPage() {
         <div className="space-y-5">
           <Card>
             <CardHeader>
-              <CardTitle>الملخّص</CardTitle>
+              <CardTitle>{t("الملخّص")}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
               <dl className="divide-y divide-slate-100">
-                <DetailRow label="إجمالي الشراء">
+                <DetailRow label={t("إجمالي الشراء")}>
                   {formatMoney(purchase.totalAmount, currencySymbol)}
                 </DetailRow>
                 {alreadyReturned > 0 ? (
-                  <DetailRow label="المُرتجَع">
+                  <DetailRow label={t("المُرتجَع")}>
                     <span className="text-rose-700">
                       −{formatMoney(purchase.returnedAmount, currencySymbol)}
                     </span>
                   </DetailRow>
                 ) : null}
-                <DetailRow label="الوحدات">{formatNumber(purchase.totalUnits)}</DetailRow>
-                <DetailRow label="البنود">{formatNumber(purchase.lineCount)}</DetailRow>
-                <DetailRow label="الدفع">نقداً</DetailRow>
+                <DetailRow label={t("الوحدات")}>{formatNumber(purchase.totalUnits)}</DetailRow>
+                <DetailRow label={t("البنود")}>{formatNumber(purchase.lineCount)}</DetailRow>
+                <DetailRow label={t("الدفع")}>{t("نقداً")}</DetailRow>
               </dl>
             </CardContent>
           </Card>
@@ -196,7 +202,7 @@ export default function PurchaseDetailPage() {
           {purchase.notes ? (
             <Card>
               <CardHeader>
-                <CardTitle>ملاحظة</CardTitle>
+                <CardTitle>{t("ملاحظة")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">
@@ -206,17 +212,14 @@ export default function PurchaseDetailPage() {
             </Card>
           ) : null}
 
-          <Alert tone="info" hideIcon>
-            التكلفة المسجّلة هنا تحدّد المتوسط المرجّح المستخدم في أرباح المبيعات اللاحقة.
-            تغيير تكلفة المنتج لاحقاً لا يغيّر هذا المستند.
-          </Alert>
+          <Alert tone="info" hideIcon>{t("التكلفة المسجّلة هنا تحدّد المتوسط المرجّح المستخدم في أرباح المبيعات اللاحقة. تغيير تكلفة المنتج لاحقاً لا يغيّر هذا المستند.")}</Alert>
         </div>
       </div>
 
       {purchase.returns.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>مرتجعات لهذا المورّد</CardTitle>
+            <CardTitle>{t("مرتجعات لهذا المورّد")}</CardTitle>
           </CardHeader>
           <CardContent className="px-0">
             <ul className="divide-y divide-slate-100">
@@ -227,8 +230,7 @@ export default function PurchaseDetailPage() {
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-800">
-                      {formatDate(row.returnDate)} · {formatNumber(row.totalUnits)} وحدة
-                    </p>
+                      {formatDate(row.returnDate)} · {countLabel('units', row.totalUnits)}</p>
                     <p className="mt-0.5 text-sm text-slate-600">{row.reason}</p>
                   </div>
                   <p className="text-sm font-medium tabular text-rose-700">
@@ -242,13 +244,13 @@ export default function PurchaseDetailPage() {
       ) : null}
 
       <PurchaseReturnDialog
+        key={returnOpen ? "open" : "closed"}
         open={returnOpen}
         purchase={purchase}
         onClose={() => setReturnOpen(false)}
         onSaved={() => {
           void queryClient.invalidateQueries({ queryKey: ['admin', 'purchases'] });
-          void queryClient.invalidateQueries({ queryKey: ['admin', 'inventory'] });
-          void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+          invalidateStock(queryClient);
           setReturnOpen(false);
         }}
       />
@@ -273,46 +275,36 @@ function PurchaseReturnDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslations();
   const { currencySymbol } = useSettings();
   const [returnDate, setReturnDate] = React.useState(todayInputValue());
   const [reason, setReason] = React.useState('');
   const [quantities, setQuantities] = React.useState<Record<string, string>>({});
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (open) {
-      setReturnDate(todayInputValue());
-      setReason('');
-      setQuantities({});
-      setError(null);
-    }
-  }, [open]);
-
   const selected = purchase.items
     .map((item) => ({ item, quantity: Number(quantities[item.id] ?? '0') }))
     .filter((row) => row.quantity > 0);
 
-  const estimatedCredit = selected.reduce(
-    (total, row) => total + row.quantity * Number(row.item.unitCost),
-    0,
-  );
+  const estimatedCredit = previewReturn(selected);
 
+  const submitStock = useStockWrite();
   const mutation = useMutation({
     mutationFn: () =>
-      adminApi.purchases.createReturn(purchase.id, {
+      submitStock({
         returnDate: dateInputToInstant(returnDate, 'end'),
         reason: reason.trim(),
         items: selected.map((row) => ({
           productId: row.item.productId,
           quantity: row.quantity,
         })),
-      }),
+      }, (body, key) => adminApi.purchases.createReturn(purchase.id, body, key)),
     onSuccess: () => {
-      toast.success('تم تسجيل الإرجاع — انخفض المخزون');
+      toast.success(t("تم تسجيل الإرجاع — انخفض المخزون"));
       onSaved();
     },
     onError: (caught) => {
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر تسجيل الإرجاع.');
+      setError(stockWriteError(caught));
     },
   });
 
@@ -320,61 +312,19 @@ function PurchaseReturnDialog({
     <Dialog open={open} onOpenChange={(next) => (!next && !mutation.isPending ? onClose() : undefined)}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>إرجاع بضاعة إلى المورّد</DialogTitle>
-          <DialogDescription>
-            أدخل كمية كل بند العائدة. ينخفض المخزون بالتكلفة المدفوعة أصلاً.
-          </DialogDescription>
+          <DialogTitle>{t("إرجاع بضاعة إلى المورّد")}</DialogTitle>
+          <DialogDescription>{t("أدخل كمية كل بند العائدة. ينخفض المخزون بالتكلفة المدفوعة أصلاً.")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <TableScroll>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeaderCell>المنتج</TableHeaderCell>
-                  <TableHeaderCell numeric>المشتَرى</TableHeaderCell>
-                  <TableHeaderCell numeric className="w-28">
-                    العائد
-                  </TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {purchase.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <p className="text-sm font-medium text-slate-900">{item.productName}</p>
-                      <p className="text-xs text-slate-500">
-                        {formatMoney(item.unitCost, currencySymbol, { decimals: 4 })} للوحدة
-                      </p>
-                    </TableCell>
-                    <TableCell numeric>
-                      <span className="text-sm tabular text-slate-700">{item.quantity}</span>
-                    </TableCell>
-                    <TableCell numeric>
-                      <Input
-                        inputMode="numeric"
-                        value={quantities[item.id] ?? ''}
-                        placeholder="0"
-                        aria-label={`الكمية العائدة لـ ${item.productName}`}
-                        onChange={(event) => {
-                          const raw = event.target.value.replace(/[^\d]/g, '');
-                          const capped = Math.min(Number(raw || '0'), item.quantity);
-                          setQuantities((current) => ({
-                            ...current,
-                            [item.id]: raw === '' ? '' : String(capped),
-                          }));
-                        }}
-                        className="ms-auto w-20 text-end"
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableScroll>
+          <ReturnLines
+            items={purchase.items}
+            quantities={quantities}
+            onChange={(id, value) => setQuantities((current) => ({ ...current, [id]: value }))}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="تاريخ الإرجاع" htmlFor="purchase-return-date">
+            <Field label={t("تاريخ الإرجاع")} htmlFor="purchase-return-date">
               <Input
                 id="purchase-return-date"
                 type="date"
@@ -384,44 +334,37 @@ function PurchaseReturnDialog({
               />
             </Field>
 
-            <Field label="السبب" htmlFor="purchase-return-reason" required>
+            <Field label={t("السبب")} htmlFor="purchase-return-reason" required>
               <Input
                 id="purchase-return-reason"
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
-                placeholder="موديل خاطئ، تالف، طلب زائد…"
+                placeholder={t("موديل خاطئ، تالف، طلب زائد…")}
                 hasError={Boolean(error)}
               />
             </Field>
           </div>
 
           {selected.length > 0 ? (
-            <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
-              إرجاع بضاعة بقيمة{' '}
+            <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">{t("إرجاع بضاعة بقيمة")}{' '}
               <span className="font-medium tabular">
                 {formatMoney(estimatedCredit, currencySymbol)}
-              </span>{' '}
-              إلى المورّد.
-            </p>
+              </span>{' '}{t("إلى المورّد.")}</p>
           ) : null}
 
           {error ? <Alert tone="error">{error}</Alert> : null}
         </div>
 
         <DialogFooter>
-          <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
-            إلغاء
-          </Button>
+          <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>{t("إلغاء")}</Button>
           <Button
             isLoading={mutation.isPending}
-            disabled={selected.length === 0 || reason.trim().length < 3}
+            disabled={!returnDate || selected.length === 0 || reason.trim().length < 3}
             onClick={() => {
               setError(null);
               mutation.mutate();
             }}
-          >
-            تسجيل الإرجاع
-          </Button>
+          >{t("تسجيل الإرجاع")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

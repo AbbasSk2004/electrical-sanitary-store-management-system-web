@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ImagePlus, Save, Trash2, Upload } from 'lucide-react';
 import Link from 'next/link';
@@ -18,6 +19,7 @@ import { ApiError } from '@/lib/api/api';
 import { uploadAndAttach } from '@/lib/image-staging';
 import { useObjectUrl } from '@/lib/use-object-url';
 import type { AdminStoreSettings } from '@/types/api';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Store settings.
@@ -49,6 +51,7 @@ import type { AdminStoreSettings } from '@/types/api';
  * anywhere. One logo, one stored asset — never a growing pile of abandoned ones.
  */
 export default function SettingsPage() {
+  const { t } = useTranslations();
   const queryClient = useQueryClient();
 
   const settingsQuery = useQuery({
@@ -59,7 +62,7 @@ export default function SettingsPage() {
   if (settingsQuery.isPending) {
     return (
       <>
-        <PageHeader title="الإعدادات" />
+        <PageHeader title={t("الإعدادات")} />
         <Card>
           <LoadingBlock lines={8} />
         </Card>
@@ -70,7 +73,7 @@ export default function SettingsPage() {
   if (settingsQuery.isError) {
     return (
       <>
-        <PageHeader title="الإعدادات" />
+        <PageHeader title={t("الإعدادات")} />
         <QueryError error={settingsQuery.error} onRetry={() => void settingsQuery.refetch()} />
       </>
     );
@@ -101,8 +104,11 @@ export default function SettingsPage() {
 function baselineFrom(initial: AdminStoreSettings) {
   return {
     storeName: initial.storeName,
+    storeNameAr: initial.storeNameAr ?? '',
     tagline: initial.tagline,
+    taglineAr: initial.taglineAr ?? '',
     description: initial.description,
+    descriptionAr: initial.descriptionAr ?? '',
     logoUrl: initial.logoUrl,
     // Round-tripped so the API can tell an asset it owns from an external URL.
     logoPublicId: initial.logoPublicId,
@@ -110,7 +116,9 @@ function baselineFrom(initial: AdminStoreSettings) {
     phone: initial.phone,
     email: initial.email,
     address: initial.address,
+    addressAr: initial.addressAr ?? '',
     openingHours: initial.openingHours,
+    openingHoursAr: initial.openingHoursAr ?? '',
     currencyCode: initial.currencyCode,
     currencySymbol: initial.currencySymbol,
     socialFacebook: initial.social.facebook,
@@ -124,13 +132,18 @@ type SettingsValues = ReturnType<typeof baselineFrom>;
 /** Settings stored as written. An empty string here means "clear", not "absent". */
 const TEXT_FIELDS = [
   'storeName',
+  'storeNameAr',
   'tagline',
+  'taglineAr',
   'description',
+  'descriptionAr',
   'whatsappNumber',
   'phone',
   'email',
   'address',
+  'addressAr',
   'openingHours',
+  'openingHoursAr',
   'currencyCode',
   'currencySymbol',
   'socialFacebook',
@@ -180,6 +193,7 @@ function SettingsForm({
   initial: AdminStoreSettings;
   onSaved: (saved: AdminStoreSettings) => void;
 }) {
+  const { t } = useTranslations();
   const { currencySymbol } = useSettings();
 
   // The server's values, kept apart from what is being edited so a save can tell
@@ -237,7 +251,7 @@ function SettingsForm({
       return adminApi.settings.update(payload);
     },
     onSuccess: (saved) => {
-      toast.success('تم حفظ الإعدادات');
+      toast.success(t("تم حفظ الإعدادات"));
       setLogoFile(null);
       setError(null);
       setFieldErrors({});
@@ -249,7 +263,7 @@ function SettingsForm({
       if (caught instanceof ApiError && caught.fieldErrors) {
         setFieldErrors(caught.fieldErrors);
       }
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر حفظ الإعدادات.');
+      setError(caught instanceof ApiError ? caught.message : t("تعذّر حفظ الإعدادات."));
     },
   });
 
@@ -272,24 +286,20 @@ function SettingsForm({
       className="space-y-5"
     >
       <PageHeader
-        title="الإعدادات"
-        description="ما يراه الزبائن في واجهة المتجر، والرقم الذي يتواصلون عليه."
+        title={t("الإعدادات")}
+        description={t("ما يراه الزبائن في واجهة المتجر، والرقم الذي يتواصلون عليه.")}
         actions={
           <>
             <Button asChild variant="secondary">
-              <Link href="/" target="_blank" rel="noopener noreferrer">
-                عرض المتجر
-              </Link>
+              <Link href="/" target="_blank" rel="noopener noreferrer">{t("عرض المتجر")}</Link>
             </Button>
             <Button
               type="submit"
               isLoading={mutation.isPending}
               disabled={!hasChanges}
-              title={hasChanges ? undefined : 'لا تغييرات للحفظ'}
+              title={hasChanges ? undefined : t("لا تغييرات للحفظ")}
               icon={<Save className="h-4 w-4" />}
-            >
-              حفظ الإعدادات
-            </Button>
+            >{t("حفظ الإعدادات")}</Button>
           </>
         }
       />
@@ -297,24 +307,21 @@ function SettingsForm({
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       {whatsappMissing ? (
-        <Alert tone="warning" title="الطلب عبر واتساب متوقف">
-          لم يُضبط رقم واتساب، لذا تعرض واجهة المتجر تنبيهاً يطلب من الزبائن الاتصال بدل زر
-          الطلب. أضف الرقم أدناه لإعادة تشغيل الطلب.
-        </Alert>
+        <Alert tone="warning" title={t("الطلب عبر واتساب متوقف")}>{t("لم يُضبط رقم واتساب، لذا تعرض واجهة المتجر تنبيهاً يطلب من الزبائن الاتصال بدل زر الطلب. أضف الرقم أدناه لإعادة تشغيل الطلب.")}</Alert>
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>واجهة المتجر</CardTitle>
+            <CardTitle>{t("واجهة المتجر")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <Field
-              label="اسم المتجر"
+              label={t("اسم المتجر")}
               htmlFor="storeName"
               required
               error={fieldErrors.storeName?.[0]}
-              hint="يظهر في الترويسة والتذييل وعناوين الصفحات."
+              hint={t("يظهر في الترويسة والتذييل وعناوين الصفحات.")}
             >
               <Input
                 id="storeName"
@@ -325,10 +332,10 @@ function SettingsForm({
             </Field>
 
             <Field
-              label="الشعار المختصر"
+              label={t("الشعار المختصر")}
               htmlFor="tagline"
               error={fieldErrors.tagline?.[0]}
-              hint="سطر واحد تحت اسم المتجر، مثل: ما توفّره."
+              hint={t("سطر واحد تحت اسم المتجر، مثل: ما توفّره.")}
             >
               <Input
                 id="tagline"
@@ -338,10 +345,10 @@ function SettingsForm({
             </Field>
 
             <Field
-              label="الوصف"
+              label={t("الوصف")}
               htmlFor="description"
               error={fieldErrors.description?.[0]}
-              hint="يُستخدم في الصفحة الرئيسية وكوصف الموقع في نتائج البحث."
+              hint={t("يُستخدم في الصفحة الرئيسية وكوصف الموقع في نتائج البحث.")}
             >
               <Textarea
                 id="description"
@@ -352,10 +359,10 @@ function SettingsForm({
             </Field>
 
             <Field
-              label="شعار المتجر"
+              label={t("شعار المتجر")}
               htmlFor="logoUrl"
               error={fieldErrors.logoUrl?.[0]}
-              hint="ارفع صورة، أو الصق رابط صورة مستضافة. اتركه فارغاً لعرض الحرف الأول."
+              hint={t("ارفع صورة، أو الصق رابط صورة مستضافة. اتركه فارغاً لعرض الحرف الأول.")}
             >
               <div className="space-y-2">
                 <input
@@ -381,9 +388,7 @@ function SettingsForm({
                     size="sm"
                     icon={<Upload className="h-4 w-4" />}
                     onClick={() => logoFileInputRef.current?.click()}
-                  >
-                    رفع شعار
-                  </Button>
+                  >{t("رفع شعار")}</Button>
 
                   {logoFile ? (
                     <>
@@ -392,7 +397,7 @@ function SettingsForm({
                         type="button"
                         onClick={() => setLogoFile(null)}
                         className="rounded p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
-                        aria-label="إلغاء الشعار المختار"
+                        aria-label={t("إلغاء الشعار المختار")}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -400,8 +405,8 @@ function SettingsForm({
                   ) : values.logoUrl ? (
                     <span className="text-xs text-slate-500">
                       {values.logoPublicId
-                        ? 'الشعار الحالي مخزَّن على مضيف الصور، وسيُحذف عند استبداله.'
-                        : 'الشعار الحالي رابط خارجي — لن يُحذف من أي مكان.'}
+                        ? t("الشعار الحالي مخزَّن على مضيف الصور، وسيُحذف عند استبداله.")
+                        : t("الشعار الحالي رابط خارجي — لن يُحذف من أي مكان.")}
                     </span>
                   ) : null}
                 </div>
@@ -410,9 +415,9 @@ function SettingsForm({
                     a stored or pasted URL previews from wherever it lives. */}
                 {logoPreviewUrl || values.logoUrl ? (
                   <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white">
-                    <img
+                    <Image unoptimized width={160} height={160}
                       src={logoPreviewUrl ?? values.logoUrl}
-                      alt="معاينة شعار المتجر"
+                      alt={t("معاينة شعار المتجر")}
                       className="h-full w-full object-contain p-1"
                     />
                   </div>
@@ -432,15 +437,108 @@ function SettingsForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>التواصل والطلب</CardTitle>
+            <CardTitle>{t("العربية (اختياري)")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-xs leading-relaxed text-slate-500">
+              {t("تظهر هذه الحقول للزوار عند اختيار اللغة العربية. اترك الحقل فارغاً لاستخدام النص الإنجليزي.")}
+            </p>
+
+            <Field
+              label={t("اسم المتجر (بالعربية)")}
+              htmlFor="storeNameAr"
+              error={fieldErrors.storeNameAr?.[0]}
+              hint={t("يظهر في الترويسة والتذييل وعناوين الصفحات.")}
+            >
+              <Input
+                id="storeNameAr"
+                dir="rtl"
+                lang="ar"
+                value={values.storeNameAr}
+                onChange={(event) => set('storeNameAr', event.target.value)}
+                hasError={Boolean(fieldErrors.storeNameAr)}
+              />
+            </Field>
+
+            <Field
+              label={t("الشعار المختصر (بالعربية)")}
+              htmlFor="taglineAr"
+              error={fieldErrors.taglineAr?.[0]}
+              hint={t("سطر واحد تحت اسم المتجر، مثل: ما توفّره.")}
+            >
+              <Input
+                id="taglineAr"
+                dir="rtl"
+                lang="ar"
+                value={values.taglineAr}
+                onChange={(event) => set('taglineAr', event.target.value)}
+                hasError={Boolean(fieldErrors.taglineAr)}
+              />
+            </Field>
+
+            <Field
+              label={t("الوصف (بالعربية)")}
+              htmlFor="descriptionAr"
+              error={fieldErrors.descriptionAr?.[0]}
+              hint={t("يُستخدم في الصفحة الرئيسية وكوصف الموقع في نتائج البحث.")}
+            >
+              <Textarea
+                id="descriptionAr"
+                rows={3}
+                dir="rtl"
+                lang="ar"
+                value={values.descriptionAr}
+                onChange={(event) => set('descriptionAr', event.target.value)}
+                hasError={Boolean(fieldErrors.descriptionAr)}
+              />
+            </Field>
+
+            <Field
+              label={t("العنوان (بالعربية)")}
+              htmlFor="addressAr"
+              error={fieldErrors.addressAr?.[0]}
+            >
+              <Input
+                id="addressAr"
+                dir="rtl"
+                lang="ar"
+                value={values.addressAr}
+                onChange={(event) => set('addressAr', event.target.value)}
+                hasError={Boolean(fieldErrors.addressAr)}
+                placeholder={t("شارع الاختبار، الأشرفية، بيروت")}
+              />
+            </Field>
+
+            <Field
+              label={t("ساعات العمل (بالعربية)")}
+              htmlFor="openingHoursAr"
+              error={fieldErrors.openingHoursAr?.[0]}
+              hint={t("تُعرض كما هي في الصفحة الرئيسية والتذييل وصفحة التواصل.")}
+            >
+              <Input
+                id="openingHoursAr"
+                dir="rtl"
+                lang="ar"
+                value={values.openingHoursAr}
+                onChange={(event) => set('openingHoursAr', event.target.value)}
+                hasError={Boolean(fieldErrors.openingHoursAr)}
+                placeholder={t("مفتوح كل يوم، 8:00 – 16:00")}
+              />
+            </Field>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("التواصل والطلب")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <Field
-              label="رقم واتساب"
+              label={t("رقم واتساب")}
               htmlFor="whatsappNumber"
               error={fieldErrors.whatsappNumber?.[0]}
               required
-              hint="أرقام فقط، مع رمز الدولة وبدون + أو مسافات. مثال: 96170123456"
+              hint={t("أرقام فقط، مع رمز الدولة وبدون + أو مسافات. مثال: 96170123456")}
             >
               <Input
                 id="whatsappNumber"
@@ -454,17 +552,14 @@ function SettingsForm({
 
             {whatsappMissing ? (
               <p className="flex items-start gap-1.5 text-xs font-medium text-amber-700">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                بدون هذا الرقم لا يمكن للزبائن الطلب من الموقع.
-              </p>
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{t("بدون هذا الرقم لا يمكن للزبائن الطلب من الموقع.")}</p>
             ) : (
-              <p className="text-xs text-slate-500">
-                ستفتح رسائل الطلب محادثة مع{' '}
+              <p className="text-xs text-slate-500">{t("ستفتح رسائل الطلب محادثة مع")}{' '}
                 <span className="font-medium">+{values.whatsappNumber}</span>.
               </p>
             )}
 
-            <Field label="الهاتف" htmlFor="phone" error={fieldErrors.phone?.[0]}>
+            <Field label={t("الهاتف")} htmlFor="phone" error={fieldErrors.phone?.[0]}>
               <Input
                 id="phone"
                 type="tel"
@@ -474,7 +569,7 @@ function SettingsForm({
               />
             </Field>
 
-            <Field label="البريد الإلكتروني" htmlFor="email" error={fieldErrors.email?.[0]}>
+            <Field label={t("البريد الإلكتروني")} htmlFor="email" error={fieldErrors.email?.[0]}>
               <Input
                 id="email"
                 type="email"
@@ -484,26 +579,26 @@ function SettingsForm({
               />
             </Field>
 
-            <Field label="العنوان" htmlFor="address" error={fieldErrors.address?.[0]}>
+            <Field label={t("العنوان")} htmlFor="address" error={fieldErrors.address?.[0]}>
               <Input
                 id="address"
                 value={values.address}
                 onChange={(event) => set('address', event.target.value)}
-                placeholder="الطريق الرئيسي، جل الديب، المتن"
+                placeholder={t("الطريق الرئيسي، جل الديب، المتن")}
               />
             </Field>
 
             <Field
-              label="ساعات العمل"
+              label={t("ساعات العمل")}
               htmlFor="openingHours"
               error={fieldErrors.openingHours?.[0]}
-              hint="تُعرض كما هي في الصفحة الرئيسية والتذييل وصفحة التواصل."
+              hint={t("تُعرض كما هي في الصفحة الرئيسية والتذييل وصفحة التواصل.")}
             >
               <Input
                 id="openingHours"
                 value={values.openingHours}
                 onChange={(event) => set('openingHours', event.target.value)}
-                placeholder="مفتوح كل يوم، 8:00 – 16:00"
+                placeholder={t("مفتوح كل يوم، 8:00 – 16:00")}
               />
             </Field>
           </CardContent>
@@ -511,16 +606,16 @@ function SettingsForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>العملة والمخزون</CardTitle>
+            <CardTitle>{t("العملة والمخزون")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <FieldGroup>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
-                  label="رمز العملة"
+                  label={t("رمز العملة")}
                   htmlFor="currencyCode"
                   error={fieldErrors.currencyCode?.[0]}
-                  hint="ثلاثة أحرف، مثل USD."
+                  hint={t("ثلاثة أحرف، مثل USD.")}
                 >
                   <Input
                     id="currencyCode"
@@ -532,10 +627,10 @@ function SettingsForm({
                 </Field>
 
                 <Field
-                  label="رمز العملة المكتوب"
+                  label={t("رمز العملة المكتوب")}
                   htmlFor="currencySymbol"
                   error={fieldErrors.currencySymbol?.[0]}
-                  hint="يظهر قبل كل سعر."
+                  hint={t("يظهر قبل كل سعر.")}
                 >
                   <Input
                     id="currencySymbol"
@@ -547,16 +642,16 @@ function SettingsForm({
               </div>
 
               <Field
-                label="حد إعادة الطلب الافتراضي"
+                label={t("حد إعادة الطلب الافتراضي")}
                 htmlFor="defaultMinimumStock"
                 error={fieldErrors.defaultMinimumStock?.[0]}
-                hint="يُملأ تلقائياً عند إضافة منتج جديد. يعتبر المنتج منخفض المخزون عند هذه الكمية أو أقل."
-                aside={`تُعرض الأسعار بـ${currencySymbol}`}
+                hint={t("يُملأ تلقائياً عند إضافة منتج جديد. يعتبر المنتج منخفض المخزون عند هذه الكمية أو أقل.")}
+                aside={t("تُعرض الأسعار بـ{0}", [currencySymbol])}
               >
                 <Input
                   id="defaultMinimumStock"
                   inputMode="numeric"
-                  suffix="وحدة"
+                  suffix={t("وحدة")}
                   value={values.defaultMinimumStock}
                   onChange={(event) =>
                     set('defaultMinimumStock', event.target.value.replace(/[^\d]/g, ''))
@@ -569,14 +664,14 @@ function SettingsForm({
 
         <Card>
           <CardHeader>
-            <CardTitle>الشبكات الاجتماعية</CardTitle>
+            <CardTitle>{t("الشبكات الاجتماعية")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <Field
-              label="رابط فيسبوك"
+              label={t("رابط فيسبوك")}
               htmlFor="socialFacebook"
               error={fieldErrors.socialFacebook?.[0]}
-              hint="اختياري. يظهر في التذييل."
+              hint={t("اختياري. يظهر في التذييل.")}
             >
               <Input
                 id="socialFacebook"
@@ -587,10 +682,10 @@ function SettingsForm({
             </Field>
 
             <Field
-              label="رابط إنستغرام"
+              label={t("رابط إنستغرام")}
               htmlFor="socialInstagram"
               error={fieldErrors.socialInstagram?.[0]}
-              hint="اختياري. يظهر في التذييل."
+              hint={t("اختياري. يظهر في التذييل.")}
             >
               <Input
                 id="socialInstagram"

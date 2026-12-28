@@ -25,13 +25,14 @@ export const salesApi = {
     return request(`/api/admin/sales/${id}`, { authenticated: true });
   },
 
-  create(body: Record<string, unknown>): Promise<SaleCreationResult> {
-    return request('/api/admin/sales', { method: 'POST', body, authenticated: true });
+  create(body: Record<string, unknown>, idempotencyKey?: string): Promise<SaleCreationResult> {
+    return request('/api/admin/sales', { method: 'POST', body, idempotencyKey, authenticated: true });
   },
 
-  createReturn(saleId: string, body: Record<string, unknown>): Promise<SaleReturnDetail> {
+  createReturn(saleId: string, body: Record<string, unknown>, idempotencyKey?: string): Promise<SaleReturnDetail> {
     return request(`/api/admin/sales/${saleId}/returns`, {
       method: 'POST',
+      idempotencyKey,
       body,
       authenticated: true,
     });

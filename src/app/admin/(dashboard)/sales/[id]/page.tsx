@@ -1,5 +1,10 @@
 'use client';
 
+import { ReturnLines } from '@/components/admin/return-lines';
+import { invalidateStock } from '@/lib/api/admin/invalidate';
+import { stockWriteError, useStockWrite } from '@/lib/api/admin/use-stock-write';
+import { previewReturn, remainingUnits } from '@/lib/decimal-input';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
@@ -33,9 +38,9 @@ import {
   TableScroll,
 } from '@/components/ui/table';
 import { adminApi } from '@/lib/api/admin';
-import { ApiError } from '@/lib/api/api';
 import { dateInputToInstant, formatDate, formatDateTime, formatMoney, formatNumber, todayInputValue } from '@/lib/format';
 import type { SaleDetail } from '@/types/api';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * A saved sale.
@@ -53,6 +58,7 @@ import type { SaleDetail } from '@/types/api';
  * below the sale it belongs to so both halves of the story are on one screen.
  */
 export default function SaleDetailPage() {
+  const { t, countLabel } = useTranslations();
   const params = useParams<{ id: string }>();
   const saleId = params.id;
   const { currencySymbol } = useSettings();
@@ -71,7 +77,7 @@ export default function SaleDetailPage() {
   if (saleQuery.isPending) {
     return (
       <>
-        <PageHeader title="عملية بيع" description="جارٍ التحميل…" />
+        <PageHeader title={t("عملية بيع")} description={t("جارٍ التحميل…")} />
         <Card>
           <LoadingBlock lines={6} />
         </Card>
@@ -82,7 +88,7 @@ export default function SaleDetailPage() {
   if (saleQuery.isError) {
     return (
       <>
-        <PageHeader title="عملية بيع" />
+        <PageHeader title={t("عملية بيع")} />
         <QueryError error={saleQuery.error} onRetry={() => void saleQuery.refetch()} />
       </>
     );
@@ -92,26 +98,24 @@ export default function SaleDetailPage() {
     return null;
   }
 
-  const hasReturnableUnits = sale.items.some((item) => item.quantity > 0);
+  const hasReturnableUnits = sale.items.some((item) => remainingUnits(item) > 0);
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title={`عملية بيع ${formatDate(sale.saleDate)}`}
-        description={`سُجّلت ${formatDateTime(sale.createdAt)} · ${formatNumber(sale.totalUnits)} وحدة على ${formatNumber(sale.lineCount)} بند`}
+        title={t("عملية بيع {0}", [formatDate(sale.saleDate)])}
+        description={t("سُجّلت {0} · {1} · {2}", [formatDateTime(sale.createdAt), countLabel('units', sale.totalUnits), countLabel('lines', sale.items.length)])}
         actions={
           <>
             <Button asChild variant="secondary" icon={<ArrowLeft className="h-4 w-4 rtl:-scale-x-100" />}>
-              <Link href="/admin/sales">كل المبيعات</Link>
+              <Link href="/admin/sales">{t("كل المبيعات")}</Link>
             </Button>
             {hasReturnableUnits ? (
               <Button
                 variant="secondary"
                 icon={<RotateCcw className="h-4 w-4" />}
                 onClick={() => setReturnOpen(true)}
-              >
-                تسجيل مرتجع
-              </Button>
+              >{t("تسجيل مرتجع")}</Button>
             ) : null}
           </>
         }
@@ -120,23 +124,19 @@ export default function SaleDetailPage() {
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>البنود</CardTitle>
+            <CardTitle>{t("البنود")}</CardTitle>
           </CardHeader>
 
           <TableScroll>
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>المنتج</TableHeaderCell>
-                  <TableHeaderCell numeric>الكمية</TableHeaderCell>
-                  <TableHeaderCell numeric>السعر</TableHeaderCell>
-                  <TableHeaderCell numeric className="hidden lg:table-cell">
-                    التكلفة عند البيع
-                  </TableHeaderCell>
-                  <TableHeaderCell numeric>إجمالي البند</TableHeaderCell>
-                  <TableHeaderCell numeric className="hidden sm:table-cell">
-                    الربح
-                  </TableHeaderCell>
+                  <TableHeaderCell>{t("المنتج")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("الكمية")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("السعر")}</TableHeaderCell>
+                  <TableHeaderCell numeric className="hidden lg:table-cell">{t("التكلفة عند البيع")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("إجمالي البند")}</TableHeaderCell>
+                  <TableHeaderCell numeric className="hidden sm:table-cell">{t("الربح")}</TableHeaderCell>
                 </TableRow>
               </TableHead>
 
@@ -151,7 +151,7 @@ export default function SaleDetailPage() {
                         {item.productName}
                       </Link>
                       <p className="text-xs text-slate-500">
-                        {item.productSku ?? 'بدون رمز'} · {item.quantity} {item.productUnit}
+                        {item.productSku ?? t("بدون رمز")} · {item.quantity} {item.productUnit}
                       </p>
                     </TableCell>
 
@@ -168,7 +168,7 @@ export default function SaleDetailPage() {
                     <TableCell numeric className="hidden lg:table-cell">
                       <span
                         className="text-sm tabular text-slate-500"
-                        title="متوسط التكلفة المرجّح عند البيع. لا يتغيّر إذا تغيّرت تكلفة المنتج لاحقاً."
+                        title={t("متوسط التكلفة المرجّح عند البيع. لا يتغيّر إذا تغيّرت تكلفة المنتج لاحقاً.")}
                       >
                         {formatMoney(item.unitCostAtSale, currencySymbol, { decimals: 4 })}
                       </span>
@@ -195,17 +195,17 @@ export default function SaleDetailPage() {
         <div className="space-y-5">
           <Card>
             <CardHeader>
-              <CardTitle>الإجماليات</CardTitle>
+              <CardTitle>{t("الإجماليات")}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
               <dl className="divide-y divide-slate-100">
-                <DetailRow label="الإيرادات">
+                <DetailRow label={t("الإيرادات")}>
                   {formatMoney(sale.totals.revenue, currencySymbol)}
                 </DetailRow>
-                <DetailRow label="تكلفة البضاعة المباعة">
+                <DetailRow label={t("تكلفة البضاعة المباعة")}>
                   {formatMoney(sale.totals.cogs, currencySymbol)}
                 </DetailRow>
-                <DetailRow label="الربح الإجمالي">
+                <DetailRow label={t("الربح الإجمالي")}>
                   <span className="text-emerald-700">
                     {formatMoney(sale.totals.grossProfit, currencySymbol)}
                   </span>
@@ -213,23 +213,23 @@ export default function SaleDetailPage() {
 
                 {Number(sale.returnTotals.revenue) > 0 ? (
                   <>
-                    <DetailRow label="المُرتجَع (إيرادات)">
+                    <DetailRow label={t("المُرتجَع (إيرادات)")}>
                       <span className="text-rose-700">
                         −{formatMoney(sale.returnTotals.revenue, currencySymbol)}
                       </span>
                     </DetailRow>
-                    <DetailRow label="المُرتجَع (تكلفة)">
+                    <DetailRow label={t("المُرتجَع (تكلفة)")}>
                       <span className="text-rose-700">
                         −{formatMoney(sale.returnTotals.cogs, currencySymbol)}
                       </span>
                     </DetailRow>
-                    <DetailRow label="صافي الإيرادات">
+                    <DetailRow label={t("صافي الإيرادات")}>
                       {formatMoney(
                         (Number(sale.totals.revenue) - Number(sale.returnTotals.revenue)).toFixed(2),
                         currencySymbol,
                       )}
                     </DetailRow>
-                    <DetailRow label="الربح الصافي">
+                    <DetailRow label={t("الربح الصافي")}>
                       {formatMoney(
                         (Number(sale.totals.grossProfit) - Number(sale.returnTotals.grossProfit)).toFixed(2),
                         currencySymbol,
@@ -243,19 +243,19 @@ export default function SaleDetailPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>التفاصيل</CardTitle>
+              <CardTitle>{t("التفاصيل")}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
               <dl className="divide-y divide-slate-100">
-                <DetailRow label="تاريخ البيع">{formatDate(sale.saleDate)}</DetailRow>
-                <DetailRow label="تاريخ التسجيل">{formatDateTime(sale.createdAt)}</DetailRow>
-                <DetailRow label="الدفع">نقداً</DetailRow>
-                <DetailRow label="الوحدات">{formatNumber(sale.totalUnits)}</DetailRow>
+                <DetailRow label={t("تاريخ البيع")}>{formatDate(sale.saleDate)}</DetailRow>
+                <DetailRow label={t("تاريخ التسجيل")}>{formatDateTime(sale.createdAt)}</DetailRow>
+                <DetailRow label={t("الدفع")}>{t("نقداً")}</DetailRow>
+                <DetailRow label={t("الوحدات")}>{formatNumber(sale.totalUnits)}</DetailRow>
               </dl>
 
               {sale.notes ? (
                 <div className="mt-3 rounded-lg bg-slate-50 px-3.5 py-3">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">ملاحظة</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("ملاحظة")}</p>
                   <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{sale.notes}</p>
                 </div>
               ) : null}
@@ -267,7 +267,7 @@ export default function SaleDetailPage() {
       {sale.returns.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>مرتجعات على هذه العملية</CardTitle>
+            <CardTitle>{t("مرتجعات على هذه العملية")}</CardTitle>
           </CardHeader>
           <CardContent className="px-0">
             <ul className="divide-y divide-slate-100">
@@ -275,16 +275,14 @@ export default function SaleDetailPage() {
                 <li key={row.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-800">
-                      {formatDate(row.returnDate)} · {formatNumber(row.totalUnits)} وحدة
-                    </p>
+                      {formatDate(row.returnDate)} · {countLabel('units', row.totalUnits)}</p>
                     <p className="mt-0.5 text-sm text-slate-600">{row.reason}</p>
                   </div>
                   <div className="text-end">
                     <p className="text-sm font-medium tabular text-rose-700">
                       −{formatMoney(row.totalAmount, currencySymbol)}
                     </p>
-                    <p className="text-xs tabular text-slate-500">
-                      التكلفة {formatMoney(row.cogsAmount, currencySymbol)}
+                    <p className="text-xs tabular text-slate-500">{t("التكلفة")}{formatMoney(row.cogsAmount, currencySymbol)}
                     </p>
                   </div>
                 </li>
@@ -297,14 +295,13 @@ export default function SaleDetailPage() {
       {saleQuery.isFetching ? <Skeleton className="h-1 w-full" /> : null}
 
       <ReturnDialog
+        key={returnOpen ? "open" : "closed"}
         open={returnOpen}
         sale={sale}
         onClose={() => setReturnOpen(false)}
         onSaved={() => {
           void queryClient.invalidateQueries({ queryKey: ['admin', 'sales'] });
-          void queryClient.invalidateQueries({ queryKey: ['admin', 'inventory'] });
-          void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-          void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+          invalidateStock(queryClient);
           setReturnOpen(false);
         }}
       />
@@ -330,46 +327,36 @@ function ReturnDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t, countLabel } = useTranslations();
   const { currencySymbol } = useSettings();
   const [returnDate, setReturnDate] = React.useState(todayInputValue());
   const [reason, setReason] = React.useState('');
   const [quantities, setQuantities] = React.useState<Record<string, string>>({});
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (open) {
-      setReturnDate(todayInputValue());
-      setReason('');
-      setQuantities({});
-      setError(null);
-    }
-  }, [open]);
-
   const selected = sale.items
     .map((item) => ({ item, quantity: Number(quantities[item.id] ?? '0') }))
     .filter((row) => row.quantity > 0);
 
-  const estimatedRefund = selected.reduce(
-    (total, row) => total + row.quantity * Number(row.item.unitPrice),
-    0,
-  );
+  const estimatedRefund = previewReturn(selected);
 
+  const submitStock = useStockWrite();
   const mutation = useMutation({
     mutationFn: () =>
-      adminApi.sales.createReturn(sale.id, {
+      submitStock({
         returnDate: dateInputToInstant(returnDate, 'end'),
         reason: reason.trim(),
         items: selected.map((row) => ({
           productId: row.item.productId,
           quantity: row.quantity,
         })),
-      }),
+      }, (body, key) => adminApi.sales.createReturn(sale.id, body, key)),
     onSuccess: () => {
-      toast.success('تم تسجيل المرتجع — ارتفع المخزون');
+      toast.success(t("تم تسجيل المرتجع — ارتفع المخزون"));
       onSaved();
     },
     onError: (caught) => {
-      setError(caught instanceof ApiError ? caught.message : 'تعذّر تسجيل المرتجع.');
+      setError(stockWriteError(caught));
     },
   });
 
@@ -377,62 +364,19 @@ function ReturnDialog({
     <Dialog open={open} onOpenChange={(next) => (!next && !mutation.isPending ? onClose() : undefined)}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>تسجيل مرتجع</DialogTitle>
-          <DialogDescription>
-            أدخل كمية كل بند أعادها الزبون. يُؤخذ المبلغ المُعاد والتكلفة المعاكسة من البيع
-            الأصلي، لتتطابق الأرقام تماماً.
-          </DialogDescription>
+          <DialogTitle>{t("تسجيل مرتجع")}</DialogTitle>
+          <DialogDescription>{t("أدخل كمية كل بند أعادها الزبون. يُؤخذ المبلغ المُعاد والتكلفة المعاكسة من البيع الأصلي، لتتطابق الأرقام تماماً.")}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <TableScroll>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableHeaderCell>المنتج</TableHeaderCell>
-                  <TableHeaderCell numeric>المُباع</TableHeaderCell>
-                  <TableHeaderCell numeric className="w-28">
-                    العائد
-                  </TableHeaderCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {sale.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <p className="text-sm font-medium text-slate-900">{item.productName}</p>
-                      <p className="text-xs text-slate-500">
-                        {formatMoney(item.unitPrice, currencySymbol)} للوحدة
-                      </p>
-                    </TableCell>
-                    <TableCell numeric>
-                      <span className="text-sm tabular text-slate-700">{item.quantity}</span>
-                    </TableCell>
-                    <TableCell numeric>
-                      <Input
-                        inputMode="numeric"
-                        value={quantities[item.id] ?? ''}
-                        placeholder="0"
-                        aria-label={`الكمية العائدة لـ ${item.productName}`}
-                        onChange={(event) => {
-                          const raw = event.target.value.replace(/[^\d]/g, '');
-                          const capped = Math.min(Number(raw || '0'), item.quantity);
-                          setQuantities((current) => ({
-                            ...current,
-                            [item.id]: raw === '' ? '' : String(capped),
-                          }));
-                        }}
-                        className="ms-auto w-20 text-end"
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableScroll>
+          <ReturnLines
+            items={sale.items}
+            quantities={quantities}
+            onChange={(id, value) => setQuantities((current) => ({ ...current, [id]: value }))}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="تاريخ الإرجاع" htmlFor="return-date">
+            <Field label={t("تاريخ الإرجاع")} htmlFor="return-date">
               <Input
                 id="return-date"
                 type="date"
@@ -443,26 +387,27 @@ function ReturnDialog({
             </Field>
 
             <Field
-              label="السبب"
+              label={t("السبب")}
               htmlFor="return-reason"
               required
-              hint="مطلوب — وهو ما يجعل السجل مفهوماً لاحقاً."
+              hint={t("مطلوب — وهو ما يجعل السجل مفهوماً لاحقاً.")}
             >
               <Input
                 id="return-reason"
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
-                placeholder="مقاس خاطئ، عيب مصنعي، غيّر الزبون رأيه…"
+                placeholder={t("مقاس خاطئ، عيب مصنعي، غيّر الزبون رأيه…")}
                 hasError={Boolean(error)}
               />
             </Field>
           </div>
 
           {selected.length > 0 ? (
-            <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
-              إعادة مبلغ{' '}
-              <span className="font-medium tabular">{formatMoney(estimatedRefund, currencySymbol)}</span>{' '}
-              وإرجاع {selected.reduce((total, row) => total + row.quantity, 0)} وحدة إلى المخزون.
+            <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm tabular text-slate-700">
+              {t('إعادة {0} وإرجاع {1} إلى المخزون.', [
+                formatMoney(estimatedRefund, currencySymbol),
+                countLabel('units', selected.reduce((total, row) => total + row.quantity, 0)),
+              ])}
             </p>
           ) : null}
 
@@ -470,19 +415,15 @@ function ReturnDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
-            إلغاء
-          </Button>
+          <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>{t("إلغاء")}</Button>
           <Button
             isLoading={mutation.isPending}
-            disabled={selected.length === 0 || reason.trim().length < 3}
+            disabled={!returnDate || selected.length === 0 || reason.trim().length < 3}
             onClick={() => {
               setError(null);
               mutation.mutate();
             }}
-          >
-            تسجيل المرتجع
-          </Button>
+          >{t("تسجيل المرتجع")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

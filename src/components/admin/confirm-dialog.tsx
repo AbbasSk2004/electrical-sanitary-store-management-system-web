@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Alert } from '@/components/ui/feedback';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Confirmation before something the owner cannot undo.
@@ -50,13 +51,16 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = 'تأكيد',
-  cancelLabel = 'إلغاء',
+  confirmLabel: providedConfirmLabel,
+  cancelLabel: providedCancelLabel,
   destructive = true,
   isPending = false,
   error,
   onConfirm,
 }: ConfirmDialogProps) {
+  const { t } = useTranslations();
+  const confirmLabel = providedConfirmLabel ?? t("تأكيد");
+  const cancelLabel = providedCancelLabel ?? t("إلغاء");
   return (
     <Dialog open={open} onOpenChange={(next) => (!isPending ? onOpenChange(next) : undefined)}>
       <DialogContent className="max-w-md">

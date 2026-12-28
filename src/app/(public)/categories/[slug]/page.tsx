@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
@@ -10,6 +11,7 @@ import {
   parseCataloguePage,
   parseCatalogueSort,
 } from '@/lib/catalogue';
+import { getServerTranslations } from '@/lib/i18n/server-locale';
 
 /**
  * A single category's catalogue.
@@ -50,6 +52,7 @@ export async function generateMetadata({
   params,
   searchParams,
 }: CategoryPageProps): Promise<Metadata> {
+  const { t, countLabel } = await getServerTranslations();
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const category = await loadCategory(slug);
   const settings = await settingsApi.get();
@@ -61,7 +64,11 @@ export async function generateMetadata({
     title: category.name,
     description:
       category.description ||
-      `${category.name} في ${settings.storeName} — ${category.productCount} منتج متوفر. اطلب عبر واتساب.`,
+      t("{0} في {1} — {2}. اطلب عبر واتساب.", [
+        category.name,
+        settings.storeName,
+        countLabel('products', category.productCount),
+      ]),
     alternates: {
       canonical: catalogueCanonical(`/categories/${encodeURIComponent(category.slug)}`, {
         sort,
@@ -72,6 +79,7 @@ export async function generateMetadata({
 }
 
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
+  const { t } = await getServerTranslations();
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const category = await loadCategory(slug);
 
@@ -93,18 +101,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <header className="mb-6 space-y-2">
-        <nav aria-label="مسار التنقل" className="text-sm text-slate-500">
+        <nav aria-label={t("مسار التنقل")} className="text-sm text-slate-500">
           <ol className="flex flex-wrap items-center gap-1.5">
             <li>
-              <a href="/" className="transition-colors hover:text-slate-800">
-                الرئيسية
-              </a>
+              <Link href="/" className="transition-colors hover:text-slate-800">{t("الرئيسية")}</Link>
             </li>
             <li aria-hidden="true">/</li>
             <li>
-              <a href="/categories" className="transition-colors hover:text-slate-800">
-                التصنيفات
-              </a>
+              <Link href="/categories" className="transition-colors hover:text-slate-800">{t("التصنيفات")}</Link>
             </li>
             <li aria-hidden="true">/</li>
             <li className="font-medium text-slate-700">{category.name}</li>
@@ -133,8 +137,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           sort,
         }}
         hideCategoryFilter
-        emptyTitle={`لا نتائج مطابقة في ${category.name}`}
-        emptyDescription="جرّب كلمة أخرى، أو تصفّح الكتالوج كاملاً."
+        emptyTitle={t("لا نتائج مطابقة في {0}", [category.name])}
+        emptyDescription={t("جرّب كلمة أخرى، أو تصفّح الكتالوج كاملاً.")}
       />
     </div>
   );

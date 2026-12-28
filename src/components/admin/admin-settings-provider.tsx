@@ -31,9 +31,12 @@ import type { AdminStoreSettings } from '@/types/api';
 export const ADMIN_SETTINGS_QUERY_KEY = ['admin', 'settings'] as const;
 
 const FALLBACK_SETTINGS: AdminStoreSettings = {
-  storeName: 'Store',
+  storeName: 'Store Management System',
+  storeNameAr: '',
   tagline: '',
+  taglineAr: '',
   description: '',
+  descriptionAr: '',
   logoUrl: '',
   // Nothing is stored, so nothing can be deleted on a later replacement.
   logoPublicId: '',
@@ -41,7 +44,9 @@ const FALLBACK_SETTINGS: AdminStoreSettings = {
   phone: '',
   email: '',
   address: '',
+  addressAr: '',
   openingHours: '',
+  openingHoursAr: '',
   currencyCode: 'USD',
   currencySymbol: '$',
   social: { facebook: '', instagram: '' },

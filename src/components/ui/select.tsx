@@ -5,6 +5,8 @@ import { Check, ChevronDown } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '@/lib/utils';
+import { useTranslations } from '@/lib/i18n/client';
+import { localeDirection } from '@/lib/i18n/locale';
 
 /**
  * Select control built on Radix.
@@ -20,14 +22,15 @@ import { cn } from '@/lib/utils';
  */
 
 /**
- * The select root, pinned to right-to-left for the same reason as the menu root: a
- * popper-positioned Radix listbox resolves `align` against its direction context,
- * which does not follow the document's `dir` on its own.
+ * The select root, pinned to the active interface direction for the same reason as
+ * the menu root: a popper-positioned Radix listbox resolves `align` against its
+ * direction context, which does not follow the document's `dir` on its own.
  */
 export function Select({
   ...props
 }: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root dir="rtl" {...props} />;
+  const { locale } = useTranslations();
+  return <SelectPrimitive.Root dir={localeDirection(locale)} {...props} />;
 }
 
 export const SelectGroup = SelectPrimitive.Group;

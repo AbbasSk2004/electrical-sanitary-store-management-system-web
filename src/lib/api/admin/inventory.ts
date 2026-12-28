@@ -48,9 +48,10 @@ export const inventoryApi = {
     productId: string;
     countedQuantity: number;
     reason: string;
-  }): Promise<AdjustmentResult> {
+  }, idempotencyKey?: string): Promise<AdjustmentResult> {
     return request('/api/admin/inventory/adjustments', {
       method: 'POST',
+      idempotencyKey,
       body,
       authenticated: true,
     });

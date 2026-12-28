@@ -1,5 +1,6 @@
 import { API_URL, AUTH_API_URL, CSRF_COOKIE_NAME } from '../env';
 import type { ApiFailure, ApiSuccess, Paginated, PaginationMeta } from '@/types/api';
+import { getLocale, t } from '@/lib/i18n';
 
 export type { ApiFailure, ApiSuccess, Paginated, PaginationMeta };
 
@@ -73,6 +74,7 @@ type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 interface RequestOptions {
   method?: HttpMethod;
   body?: unknown;
+  idempotencyKey?: string;
   /** Admin call: echo the CSRF cookie in the `X-CSRF-Token` header on writes.
    *  It does *not* control cookies — those travel on every call (see `request`). */
   authenticated?: boolean;
@@ -81,6 +83,13 @@ interface RequestOptions {
   signal?: AbortSignal;
   /** Server Components only: pass the caller's cookie header through. */
   cookieHeader?: string;
+  /**
+   * The interface language to request. Server Components resolve it per request
+   * (`getServerLocale()`) and pass it explicitly — module-level state would race
+   * between concurrent requests. Omitted on the browser, where the
+   * rendered document language is used, including a first visit without a cookie.
+   */
+  locale?: 'en' | 'ar';
 }
 
 /**
@@ -186,10 +195,19 @@ function resolveBaseUrl(path: string, cookieHeader?: string): string {
  * things about each.
  */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, authenticated = false, next, signal, cookieHeader } = options;
+  const { method = 'GET', body, authenticated = false, next, signal, cookieHeader, locale } = options;
   const baseUrl = resolveBaseUrl(path, cookieHeader);
 
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    // The interface language: the API answers with localized catalogue text,
+    // validation messages and business-rule errors in this language. On the
+    // browser `getLocale()` reads the current document language. On the server the
+    // caller passes the locale resolved for this request.
+    'Accept-Language': locale ?? getLocale(),
+  };
+
+  if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
 
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -213,18 +231,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
-    // `include`, on every call, not just the ones flagged `authenticated`.
-    //
-    // The API is always a different origin from this app — a separate port in
-    // development, an `api.` subdomain in production — so every request here is
-    // cross-origin. A cross-origin response's `Set-Cookie` is only honoured when
-    // the credentials mode is `include`; under the `same-origin` default the
-    // browser silently discards it. That is a trap on precisely the one call that
-    // *sets* the session: login was accepted, the response carried the cookie,
-    // and the browser threw it away, so the next `/auth/me` had no session to
-    // present and answered 401. `include` is safe because the API pairs an exact
-    // origin allow-list with `Access-Control-Allow-Credentials` — never a
-    // wildcard, which credentials mode would reject anyway.
+    // Browser admin calls use the first-party proxy. The API still validates
+    // the origin and CSRF token on authenticated writes.
     credentials: 'include',
     ...(next ? { next } : {}),
     ...(signal ? { signal } : {}),
@@ -239,13 +247,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   try {
     payload = (await response.json()) as ApiSuccess<T> | ApiFailure;
   } catch {
-    // A non-JSON body means something upstream failed (a proxy error page, a
-    // crashed process). Report the status rather than a parse error. This message
-    // is rendered to the owner, so it is Arabic like the rest of the interface.
-    if (!response.ok) {
-      throw new ApiError(`أعاد الخادم رداً غير متوقع (${response.status}).`, response.status);
-    }
-    return undefined as T;
+    // A proxy may return HTML or a truncated body with a successful status.
+    // The caller needs a confirmed API result before it can clear a retry key.
+    throw new ApiError(t("أعاد الخادم رداً غير متوقع ({0}).", [response.status]), response.status);
   }
 
   // A success-shaped body can still arrive with a non-2xx status from a proxy, so
@@ -254,7 +258,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     const failure = payload as ApiFailure | undefined;
 
     throw new ApiError(
-      failure?.message ?? `فشل الطلب، الرمز ${response.status}.`,
+      failure?.message ?? t("فشل الطلب، الرمز {0}.", [response.status]),
       failure?.statusCode ?? response.status,
       failure?.errors,
     );
@@ -291,7 +295,10 @@ export async function requestMultipart<T>(
   const { authenticated = true, cookieHeader, signal } = options;
   const baseUrl = resolveBaseUrl(path, cookieHeader);
 
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Accept-Language': getLocale(),
+  };
 
   if (cookieHeader) {
     headers['Cookie'] = cookieHeader;
@@ -318,7 +325,7 @@ export async function requestMultipart<T>(
     // form show the same kind of message as any other refusal, and — importantly —
     // nothing has been persisted, so retrying is safe.
     if (isAbortError(error)) {
-      throw new ApiError('انتهت مهلة رفع الصورة. لم يُحفظ شيء — حاول مرة أخرى.', 408);
+      throw new ApiError(t("انتهت مهلة رفع الصورة. لم يُحفظ شيء — حاول مرة أخرى."), 408);
     }
     throw error;
   }
@@ -328,14 +335,14 @@ export async function requestMultipart<T>(
   try {
     payload = (await response.json()) as ApiSuccess<T> | ApiFailure;
   } catch {
-    throw new ApiError(`أعاد الخادم رداً غير متوقع (${response.status}).`, response.status);
+    throw new ApiError(t("أعاد الخادم رداً غير متوقع ({0}).", [response.status]), response.status);
   }
 
   if (!response.ok || !payload || payload.success === false) {
     const failure = payload as ApiFailure | undefined;
 
     throw new ApiError(
-      failure?.message ?? `فشل الطلب، الرمز ${response.status}.`,
+      failure?.message ?? t("فشل الطلب، الرمز {0}.", [response.status]),
       failure?.statusCode ?? response.status,
       failure?.errors,
     );

@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Storefront error boundary.
@@ -23,6 +24,7 @@ export default function PublicError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { t } = useTranslations();
   React.useEffect(() => {
     // Logged to the browser console only, where a developer can see it. No
     // third-party reporting is wired up, and adding one silently would be a
@@ -34,20 +36,13 @@ export default function PublicError({
     <div className="mx-auto max-w-lg px-4 py-24 sm:px-6">
       <Card>
         <CardContent className="flex flex-col items-center gap-4 py-10 text-center">
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            حدث خطأ ما
-          </h1>
-          <p className="text-sm leading-relaxed text-slate-600">
-            تعذّر تحميل هذه الصفحة. الأمر مؤقت عادةً — يرجى المحاولة مرة أخرى.
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">{t("حدث خطأ ما")}</h1>
+          <p className="text-sm leading-relaxed text-slate-600">{t("تعذّر تحميل هذه الصفحة. الأمر مؤقت عادةً — يرجى المحاولة مرة أخرى.")}</p>
 
-          <Button onClick={reset} icon={<RefreshCw className="h-4 w-4" />}>
-            إعادة المحاولة
-          </Button>
+          <Button onClick={reset} icon={<RefreshCw className="h-4 w-4" />}>{t("إعادة المحاولة")}</Button>
 
           {error.digest ? (
-            <p className="text-xs text-slate-400">
-              المرجع: <code className="font-mono">{error.digest}</code>
+            <p className="text-xs text-slate-400">{t("المرجع:")}<code className="font-mono">{error.digest}</code>
             </p>
           ) : null}
         </CardContent>

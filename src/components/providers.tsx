@@ -5,6 +5,8 @@ import * as React from 'react';
 import { Toaster } from 'sonner';
 
 import { ApiError } from '@/lib/api/api';
+import { LocaleContext } from '@/lib/i18n/client';
+import { Locale, localeDirection } from '@/lib/i18n/locale';
 
 /**
  * Client-side providers, mounted once in the root layout.
@@ -46,20 +48,30 @@ function makeQueryClient(): QueryClient {
   });
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  initialLocale = 'en',
+}: {
+  children: React.ReactNode;
+  /** The locale resolved by the root layout, so client chrome matches the document. */
+  initialLocale?: Locale;
+}) {
   // Created in state, not at module scope: a module-level client would be shared
   // across requests on the server and leak one visitor's cache into another's.
   const [queryClient] = React.useState(makeQueryClient);
 
+  const dir = localeDirection(initialLocale);
+
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
+      <LocaleContext.Provider value={initialLocale}>{children}</LocaleContext.Provider>
       <Toaster
         position="top-center"
         closeButton
         // Sonner lays the toast out with a direction of its own; without this it
-        // would keep a left-to-right layout inside a right-to-left page.
-        dir="rtl"
+        // would keep a left-to-right layout inside a right-to-left page (or the
+        // reverse in English).
+        dir={dir}
         toastOptions={{
           classNames: {
             toast: 'rounded-lg border border-slate-200 shadow-[var(--shadow-raised)] text-sm',

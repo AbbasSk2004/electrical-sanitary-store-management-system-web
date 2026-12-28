@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/card';
 import { formatMoney } from '@/lib/format';
 import { whatsappLink, productEnquiryMessage } from '@/lib/whatsapp';
 import type { PublicProductListItem } from '@/types/api';
+import { getServerTranslations } from '@/lib/i18n/server-locale';
 
 /**
  * A product in the catalogue grid.
@@ -20,7 +21,7 @@ import type { PublicProductListItem } from '@/types/api';
  *   • **The WhatsApp button stops the event** and opens a chat directly. Someone who
  *     already knows what they want should not have to open the detail page first.
  */
-export function ProductCard({
+export async function ProductCard({
   product,
   currencySymbol,
   whatsappNumber,
@@ -31,13 +32,14 @@ export function ProductCard({
   whatsappNumber: string;
   priority?: boolean;
 }) {
+  const { t } = await getServerTranslations();
   const isAvailable = product.availability === 'available';
   const href = `/products/${product.slug}`;
 
   const orderLink = whatsappNumber
     ? whatsappLink(
         whatsappNumber,
-        productEnquiryMessage({
+        productEnquiryMessage(t, {
           name: product.name,
           sku: product.sku,
           sellingPrice: product.sellingPrice,
@@ -59,13 +61,9 @@ export function ProductCard({
 
           <div className="absolute start-2.5 top-2.5">
             {isAvailable ? (
-              <Badge tone="success" className="bg-white/95 shadow-sm">
-                متوفر
-              </Badge>
+              <Badge tone="success" className="bg-white/95 shadow-sm">{t("متوفر")}</Badge>
             ) : (
-              <Badge tone="muted" className="bg-white/95 shadow-sm">
-                نفد من المخزون
-              </Badge>
+              <Badge tone="muted" className="bg-white/95 shadow-sm">{t("نفد من المخزون")}</Badge>
             )}
           </div>
         </div>
@@ -87,7 +85,7 @@ export function ProductCard({
 
           <p className="mt-auto pt-2 text-base font-semibold tabular text-slate-900">
             {formatMoney(product.sellingPrice, currencySymbol)}
-            <span className="ms-1 text-xs font-normal text-slate-400">لكل {product.unit}</span>
+            <span className="ms-1 text-xs font-normal text-slate-400">{t("لكل")}{product.unit}</span>
           </p>
         </div>
       </Link>
@@ -99,11 +97,9 @@ export function ProductCard({
             target="_blank"
             rel="noopener noreferrer"
             className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-whatsapp text-sm font-medium text-white transition-colors hover:bg-whatsapp-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-whatsapp focus-visible:ring-offset-2"
-            aria-label={`اسأل عن ${product.name} على واتساب`}
+            aria-label={t("اسأل عن {0} على واتساب", [product.name])}
           >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            اسأل على واتساب
-          </a>
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />{t("اسأل على واتساب")}</a>
         </div>
       ) : null}
     </article>
@@ -111,13 +107,14 @@ export function ProductCard({
 }
 
 /** A single-line row, used where a grid would be too heavy. */
-export function ProductCompactRow({
+export async function ProductCompactRow({
   product,
   currencySymbol,
 }: {
   product: PublicProductListItem;
   currencySymbol: string;
 }) {
+  const { t } = await getServerTranslations();
   return (
     <Link
       href={`/products/${product.slug}`}
@@ -129,7 +126,7 @@ export function ProductCompactRow({
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-slate-800">{product.name}</p>
         <p className="text-xs text-slate-500">
-          {product.availability === 'available' ? 'متوفر' : 'نفد من المخزون'}
+          {product.availability === 'available' ? t("متوفر") : t("نفد من المخزون")}
         </p>
       </div>
       <p className="shrink-0 text-sm font-semibold tabular text-slate-900">

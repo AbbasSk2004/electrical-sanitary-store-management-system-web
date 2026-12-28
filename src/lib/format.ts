@@ -26,11 +26,36 @@
  * month names with the same Latin digits.
  */
 
+import { getLocale, t } from './i18n';
+
 /** Latin digits and grouping, whatever locale the browser is set to. */
 const NUMERIC_LOCALE = 'en-US';
 
-/** Arabic month names, Latin digits — the convention described above. */
-const DATE_LOCALE = 'ar-LB-u-nu-latn';
+/**
+ * Date locale, chosen for the active interface language: English month names in
+ * English (`16 Sept 2026`), Arabic month names in Arabic (`16 أيلول 2026`) — always
+ * with Latin digits so a column of dates lines up.
+ */
+function activeDateLocale(): string {
+  return getLocale() === 'ar' ? 'ar-LB-u-nu-latn' : 'en-GB';
+}
+
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function cachedDateFormatter(kind: 'date' | 'datetime', locale: string): Intl.DateTimeFormat {
+  const key = `${kind}|${locale}`;
+  const existing = formatterCache.get(key);
+  if (existing) {
+    return existing;
+  }
+  const options: Intl.DateTimeFormatOptions =
+    kind === 'date'
+      ? { day: '2-digit', month: 'short', year: 'numeric' }
+      : { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false };
+  const created = new Intl.DateTimeFormat(locale, options);
+  formatterCache.set(key, created);
+  return created;
+}
 
 const formatCache = new Map<string, Intl.NumberFormat>();
 
@@ -138,35 +163,21 @@ function toDate(value: string | Date | null | undefined): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-const dateFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-});
-
-const dateTimeFormatter = new Intl.DateTimeFormat(DATE_LOCALE, {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-
-/** `16 أيلول 2026` */
+/** `16 Sept 2026` (English) or `16 أيلول 2026` (Arabic) */
 export function formatDate(value: string | Date | null | undefined): string {
   const date = toDate(value);
-  return date ? dateFormatter.format(date) : '—';
+  return date ? cachedDateFormatter('date', activeDateLocale()).format(date) : '—';
 }
 
-/** `16 أيلول 2026، 14:05` */
+/** `16 Sept 2026, 14:05` */
 export function formatDateTime(value: string | Date | null | undefined): string {
   const date = toDate(value);
-  return date ? dateTimeFormatter.format(date) : '—';
+  return date ? cachedDateFormatter('datetime', activeDateLocale()).format(date) : '—';
 }
 
 /**
- * `اليوم`, `أمس`, `قبل 3 أيام`, then a plain date.
+ * `Today`, `Yesterday`, `3 days ago`, then a plain date (English), or the Arabic
+ * equivalents in Arabic mode.
  *
  * Recency is what the owner cares about on a dashboard, and "3 days ago" is read
  * faster than a date they have to subtract.
@@ -182,12 +193,12 @@ export function formatRelativeDate(value: string | Date | null | undefined): str
 
   const daysApart = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86_400_000);
 
-  if (daysApart === 0) return 'اليوم';
-  if (daysApart === 1) return 'أمس';
-  if (daysApart === -1) return 'غداً';
-  if (daysApart > 1 && daysApart < 7) return `قبل ${daysApart} أيام`;
+  if (daysApart === 0) return t('اليوم');
+  if (daysApart === 1) return t('أمس');
+  if (daysApart === -1) return t('غداً');
+  if (daysApart > 1 && daysApart < 7) return t('قبل {0} أيام', [daysApart]);
 
-  return dateFormatter.format(date);
+  return cachedDateFormatter('date', activeDateLocale()).format(date);
 }
 
 /** The `YYYY-MM-DD` form that `<input type="date">` requires. */

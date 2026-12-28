@@ -1,5 +1,9 @@
 'use client';
 
+import { previewLine, validAmount } from '@/lib/decimal-input';
+
+import { stockWriteError, useStockWrite } from '@/lib/api/admin/use-stock-write';
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Plus, Search, ShoppingCart, Trash2, TriangleAlert } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -23,10 +27,11 @@ import {
   TableScroll,
 } from '@/components/ui/table';
 import { adminApi } from '@/lib/api/admin';
-import { ApiError } from '@/lib/api/api';
+import { invalidateStock } from '@/lib/api/admin/invalidate';
 import { todayInputValue, dateInputToInstant } from '@/lib/format';
 import { formatMoney, formatNumber } from '@/lib/format';
 import type { ProductOption } from '@/types/api';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * Record a sale.
@@ -69,6 +74,7 @@ interface SaleLine {
 }
 
 export default function NewSalePage() {
+  const { t } = useTranslations();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { currencySymbol } = useSettings();
@@ -133,8 +139,7 @@ export default function NewSalePage() {
   // Display-only arithmetic. The server computes and stores the authoritative figures.
   const estimatedLines = lines.map((line) => {
     const quantity = Number(line.quantity) || 0;
-    const unitPrice = Number(line.unitPrice) || 0;
-    return { ...line, quantity, unitPrice, total: quantity * unitPrice };
+    return { ...line, quantity, quantityText: line.quantity, total: previewLine(quantity, line.unitPrice, 2) };
   });
 
   const estimatedTotal = estimatedLines.reduce((sum, line) => sum + line.total, 0);
@@ -146,11 +151,13 @@ export default function NewSalePage() {
   const canSubmit =
     lines.length > 0 &&
     invalidLines.length === 0 &&
-    estimatedLines.every((line) => line.unitPrice > 0);
+    Boolean(saleDate) &&
+    estimatedLines.every((line) => Number.isSafeInteger(line.quantity) && validAmount(line.unitPrice, 2));
 
+  const submitStock = useStockWrite();
   const saleMutation = useMutation({
     mutationFn: () =>
-      adminApi.sales.create({
+      submitStock({
         // The picked day becomes an instant at *this* moment in the owner's timezone —
         // the API works in instants and never guesses a calendar.
         saleDate: dateInputToInstant(saleDate, 'end'),
@@ -158,39 +165,31 @@ export default function NewSalePage() {
         items: estimatedLines.map((line) => ({
           productId: line.productId,
           quantity: line.quantity,
-          unitPrice: line.unitPrice.toFixed(2),
+          unitPrice: line.unitPrice.trim(),
         })),
-      }),
+      }, (body, key) => adminApi.sales.create(body, key)),
     onSuccess: (result) => {
-      toast.success(`تم تسجيل عملية البيع — ${formatMoney(result.sale.totalAmount, currencySymbol)}`);
+      toast.success(t("تم تسجيل عملية البيع — {0}", [formatMoney(result.sale.totalAmount, currencySymbol)]));
 
       void queryClient.invalidateQueries({ queryKey: ['admin', 'sales'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'inventory'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+      invalidateStock(queryClient);
 
       // Straight to the saved sale, where the real figures are read back from the
       // database — the owner sees what was actually recorded, not what was estimated.
       router.push(`/admin/sales/${result.sale.id}`);
     },
     onError: (error) => {
-      setSubmitError(
-        error instanceof ApiError
-          ? error.message
-          : 'تعذّر تسجيل عملية البيع. لم يتغيّر شيء.',
-      );
+      setSubmitError(stockWriteError(error));
     },
   });
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="تسجيل عملية بيع"
-        description="أضف ما يأخذه الزبون. يُفحص المخزون وينخفض عند الحفظ."
+        title={t("تسجيل عملية بيع")}
+        description={t("أضف ما يأخذه الزبون. يُفحص المخزون وينخفض عند الحفظ.")}
         actions={
-          <Button variant="secondary" onClick={() => router.push('/admin/sales')}>
-            إلغاء
-          </Button>
+          <Button variant="secondary" onClick={() => router.push('/admin/sales')}>{t("إلغاء")}</Button>
         }
       />
 
@@ -200,7 +199,7 @@ export default function NewSalePage() {
         {/* ── Product picker ─────────────────────────────────────────────── */}
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>إضافة منتجات</CardTitle>
+            <CardTitle>{t("إضافة منتجات")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="relative">
@@ -212,19 +211,17 @@ export default function NewSalePage() {
                 type="search"
                 value={productSearch}
                 onChange={(event) => setProductSearch(event.target.value)}
-                placeholder="ابحث بالاسم أو الرمز أو العلامة…"
-                aria-label="ابحث عن منتجات لإضافتها"
+                placeholder={t("ابحث بالاسم أو الرمز أو العلامة…")}
+                aria-label={t("ابحث عن منتجات لإضافتها")}
                 autoFocus
                 className="h-11 w-full rounded-lg border border-slate-300 bg-white ps-9 pe-3 text-base text-slate-900 shadow-sm placeholder:text-slate-400 hover:border-slate-400 focus-visible:border-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/20 sm:h-10 sm:text-sm"
               />
             </div>
 
             {productsQuery.isPending ? (
-              <p className="px-1 py-6 text-center text-sm text-slate-500">جارٍ تحميل المنتجات…</p>
+              <p className="px-1 py-6 text-center text-sm text-slate-500">{t("جارٍ تحميل المنتجات…")}</p>
             ) : (productsQuery.data?.length ?? 0) === 0 ? (
-              <p className="px-1 py-6 text-center text-sm text-slate-500">
-                لا منتجات مطابقة. جرّب كلمة أخرى.
-              </p>
+              <p className="px-1 py-6 text-center text-sm text-slate-500">{t("لا منتجات مطابقة. جرّب كلمة أخرى.")}</p>
             ) : (
               <ul className="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
                 {productsQuery.data?.map((product) => {
@@ -244,8 +241,8 @@ export default function NewSalePage() {
                             {product.name}
                           </p>
                           <p className="text-xs text-slate-500">
-                            {product.sku ?? 'بدون رمز'}
-                            {alreadyAdded ? ' · مُضاف مسبقاً' : ''}
+                            {product.sku ?? t("بدون رمز")}
+                            {alreadyAdded ? t(" · مُضاف مسبقاً") : ''}
                           </p>
                         </div>
 
@@ -262,7 +259,7 @@ export default function NewSalePage() {
                               }
                             >
                               {outOfStock
-                                ? 'نفد من المخزون'
+                                ? t("نفد من المخزون")
                                 : `${formatNumber(product.stockQuantity)} ${product.unit}`}
                             </p>
                           </div>
@@ -275,9 +272,7 @@ export default function NewSalePage() {
               </ul>
             )}
 
-            <p className="text-xs leading-relaxed text-slate-500">
-              تُعرض أول 25 نتيجة فقط. تابع الكتابة لتضييق النتائج.
-            </p>
+            <p className="text-xs leading-relaxed text-slate-500">{t("تُعرض أول 25 نتيجة فقط. تابع الكتابة لتضييق النتائج.")}</p>
           </CardContent>
         </Card>
 
@@ -287,9 +282,7 @@ export default function NewSalePage() {
             <CardHeader>
               <CardTitle>
                 <span className="flex items-center gap-2">
-                  <ShoppingCart className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                  بنود البيع
-                  {lines.length > 0 ? (
+                  <ShoppingCart className="h-4 w-4 text-slate-400" aria-hidden="true" />{t("بنود البيع")}{lines.length > 0 ? (
                     <span className="text-sm font-normal text-slate-500">
                       ({lines.length})
                     </span>
@@ -300,8 +293,8 @@ export default function NewSalePage() {
 
             {lines.length === 0 ? (
               <EmptyState
-                title="لم تُضف أي منتج بعد"
-                description="ابحث على الجانب واختر ما يأخذه الزبون."
+                title={t("لم تُضف أي منتج بعد")}
+                description={t("ابحث على الجانب واختر ما يأخذه الزبون.")}
                 className="py-10"
               />
             ) : (
@@ -309,18 +302,12 @@ export default function NewSalePage() {
                 <Table>
                   <TableHead>
                     <TableRow>
-                      <TableHeaderCell>المنتج</TableHeaderCell>
-                      <TableHeaderCell numeric className="w-24">
-                        الكمية
-                      </TableHeaderCell>
-                      <TableHeaderCell numeric className="w-28">
-                        السعر
-                      </TableHeaderCell>
-                      <TableHeaderCell numeric className="hidden sm:table-cell w-24">
-                        الإجمالي
-                      </TableHeaderCell>
+                      <TableHeaderCell>{t("المنتج")}</TableHeaderCell>
+                      <TableHeaderCell numeric className="w-24">{t("الكمية")}</TableHeaderCell>
+                      <TableHeaderCell numeric className="w-28">{t("السعر")}</TableHeaderCell>
+                      <TableHeaderCell numeric className="hidden sm:table-cell w-24">{t("الإجمالي")}</TableHeaderCell>
                       <TableHeaderCell className="w-10">
-                        <span className="sr-only">إزالة</span>
+                        <span className="sr-only">{t("إزالة")}</span>
                       </TableHeaderCell>
                     </TableRow>
                   </TableHead>
@@ -339,23 +326,20 @@ export default function NewSalePage() {
                             <p className="text-xs text-slate-500">
                               {line.sku ? `${line.sku} · ` : ''}
                               <span className={exceedsStock ? 'font-medium text-rose-600' : ''}>
-                                {formatNumber(line.stockOnHand)} {line.unit} في المخزون
-                              </span>
+                                {formatNumber(line.stockOnHand)} {line.unit}{t("في المخزون")}</span>
                             </p>
                             {exceedsStock ? (
                               <p className="mt-1 flex items-center gap-1 text-xs font-medium text-rose-600">
-                                <TriangleAlert className="h-3 w-3" aria-hidden="true" />
-                                المتوفر {formatNumber(line.stockOnHand)} فقط
-                              </p>
+                                <TriangleAlert className="h-3 w-3" aria-hidden="true" />{t("المتوفر")}{formatNumber(line.stockOnHand)}{t("فقط")}</p>
                             ) : null}
                           </TableCell>
 
                           <TableCell numeric>
                             <Input
                               inputMode="numeric"
-                              value={line.quantity}
+                              value={line.quantityText}
                               hasError={exceedsStock || invalidQuantity}
-                              aria-label={`الكمية لـ ${line.name}`}
+                              aria-label={t("الكمية لـ {0}", [line.name])}
                               onChange={(event) =>
                                 updateLine(line.key, {
                                   quantity: event.target.value.replace(/[^\d]/g, ''),
@@ -369,7 +353,8 @@ export default function NewSalePage() {
                             <Input
                               inputMode="decimal"
                               value={line.unitPrice}
-                              aria-label={`سعر الوحدة لـ ${line.name}`}
+                            aria-invalid={!validAmount(line.unitPrice, 2, false)}
+                              aria-label={t("سعر الوحدة لـ {0}", [line.name])}
                               onChange={(event) =>
                                 updateLine(line.key, { unitPrice: event.target.value })
                               }
@@ -388,7 +373,7 @@ export default function NewSalePage() {
                               type="button"
                               onClick={() => removeLine(line.key)}
                               className="rounded p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
-                              aria-label={`إزالة ${line.name}`}
+                              aria-label={t("إزالة {0}", [line.name])}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -404,9 +389,8 @@ export default function NewSalePage() {
             {lines.length > 0 ? (
               <CardContent className="border-t border-slate-100">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-sm text-slate-600">
-                    الإجمالي التقديري{' '}
-                    <span className="text-xs text-slate-400">(يُعتمد عند الحفظ)</span>
+                  <span className="text-sm text-slate-600">{t("الإجمالي التقديري")}{' '}
+                    <span className="text-xs text-slate-400">{t("(يُعتمد عند الحفظ)")}</span>
                   </span>
                   <span className="text-2xl font-semibold tabular text-slate-900">
                     {formatMoney(estimatedTotal, currencySymbol)}
@@ -418,14 +402,14 @@ export default function NewSalePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>التفاصيل</CardTitle>
+              <CardTitle>{t("التفاصيل")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
-                  label="تاريخ البيع"
+                  label={t("تاريخ البيع")}
                   htmlFor="sale-date"
-                  hint="اليوم افتراضياً. غيّره فقط لبيع بتاريخ سابق."
+                  hint={t("اليوم افتراضياً. غيّره فقط لبيع بتاريخ سابق.")}
                 >
                   <Input
                     id="sale-date"
@@ -438,38 +422,33 @@ export default function NewSalePage() {
               </div>
 
               <Field
-                label="ملاحظة"
+                label={t("ملاحظة")}
                 htmlFor="sale-notes"
-                hint="اختياري. لمن كان البيع، أو أي شيء يستحق التذكّر."
+                hint={t("اختياري. لمن كان البيع، أو أي شيء يستحق التذكّر.")}
               >
                 <Textarea
                   id="sale-notes"
                   rows={2}
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="بيع نقدي — كهربائي، عمل في موقع."
+                  placeholder={t("بيع نقدي — كهربائي، عمل في موقع.")}
                 />
               </Field>
             </CardContent>
           </Card>
 
           {invalidLines.length > 0 ? (
-            <Alert tone="warning" title="راجع البنود المحدّدة">
-              كمية تتجاوز المخزون، أو تساوي صفراً. لا يمكن حفظ البيع قبل تصحيح ذلك — وسيرفضه
-              الخادم على أي حال.
-            </Alert>
+            <Alert tone="warning" title={t("راجع البنود المحدّدة")}>{t("كمية تتجاوز المخزون، أو تساوي صفراً. لا يمكن حفظ البيع قبل تصحيح ذلك — وسيرفضه الخادم على أي حال.")}</Alert>
           ) : null}
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <Badge tone="neutral">بيع نقدي</Badge>
-              <span>لا حساب للزبون. يُقبض المبلغ في المتجر.</span>
+              <Badge tone="neutral">{t("بيع نقدي")}</Badge>
+              <span>{t("لا حساب للزبون. يُقبض المبلغ في المتجر.")}</span>
             </div>
 
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => router.push('/admin/sales')}>
-                إلغاء
-              </Button>
+              <Button variant="secondary" onClick={() => router.push('/admin/sales')}>{t("إلغاء")}</Button>
               <Button
                 isLoading={saleMutation.isPending}
                 disabled={!canSubmit}
@@ -478,9 +457,7 @@ export default function NewSalePage() {
                   saleMutation.mutate();
                 }}
                 icon={<Check className="h-4 w-4" />}
-              >
-                إتمام البيع
-              </Button>
+              >{t("إتمام البيع")}</Button>
             </div>
           </div>
         </div>

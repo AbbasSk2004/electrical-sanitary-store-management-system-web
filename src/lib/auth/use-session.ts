@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { adminApi } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api/api';
 import type { AdminProfile } from '@/types/api';
+import { t } from '@/lib/i18n';
 
 /**
  * The admin session, as the frontend sees it.
@@ -66,7 +67,7 @@ export function useSession(): UseSessionResult {
     onError: () => {
       // A failed logout still leaves the user signed out locally; saying so is
       // better than pretending the click did nothing.
-      toast.error('تم تسجيل الخروج محلياً، لكن الخادم لم يؤكّد ذلك.');
+      toast.error(t("تم تسجيل الخروج محلياً، لكن الخادم لم يؤكّد ذلك."));
     },
   });
 

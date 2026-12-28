@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Loader2, RefreshCw, Search, X } from 'lucide-react';
 import * as React from 'react';
 
@@ -7,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Alert, EmptyState } from '@/components/ui/feedback';
 import { ApiError } from '@/lib/api/api';
 import { cn } from '@/lib/utils';
+import { useTranslations } from '@/lib/i18n/client';
+import type { Translator } from '@/lib/i18n';
 
 /**
  * Shared building blocks for admin screens.
@@ -77,6 +80,7 @@ export function QueryState<T>({
   onRetry?: () => void;
   children: (data: T) => React.ReactNode;
 }) {
+  const { t } = useTranslations();
   if (isPending) {
     return <>{loadingFallback}</>;
   }
@@ -86,7 +90,7 @@ export function QueryState<T>({
   }
 
   if (data === undefined) {
-    return <QueryError error={new Error('لم تُعد البيانات.')} onRetry={onRetry} />;
+    return <QueryError error={new Error(t("لم تُعد البيانات."))} onRetry={onRetry} />;
   }
 
   if (isEmpty?.(data) && emptyState) {
@@ -105,16 +109,15 @@ export function QueryState<T>({
  * messages rather than codes.
  */
 export function QueryError({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
-  const { title, detail, isAuth } = describeError(error);
+  const { t } = useTranslations();
+  const { title, detail, isAuth } = describeError(error, t);
 
   return (
     <Alert tone="error" title={title}>
       <p>{detail}</p>
       {isAuth ? (
         <p className="mt-1.5">
-          <a href="/admin/login" className="font-medium underline underline-offset-4">
-            الانتقال إلى تسجيل الدخول
-          </a>
+          <Link href="/admin/login" className="font-medium underline underline-offset-4">{t("الانتقال إلى تسجيل الدخول")}</Link>
         </p>
       ) : onRetry ? (
         <Button
@@ -123,61 +126,59 @@ export function QueryError({ error, onRetry }: { error: unknown; onRetry?: () =>
           className="mt-2.5"
           onClick={onRetry}
           icon={<RefreshCw className="h-3.5 w-3.5" />}
-        >
-          إعادة المحاولة
-        </Button>
+        >{t("إعادة المحاولة")}</Button>
       ) : null}
     </Alert>
   );
 }
 
-function describeError(error: unknown): { title: string; detail: string; isAuth: boolean } {
+function describeError(error: unknown, t: Translator): { title: string; detail: string; isAuth: boolean } {
   if (error instanceof ApiError) {
     if (error.isUnauthorized) {
       return {
-        title: 'انتهت صلاحية الجلسة',
-        detail: 'يرجى تسجيل الدخول من جديد للمتابعة.',
+        title: t("انتهت صلاحية الجلسة"),
+        detail: t("يرجى تسجيل الدخول من جديد للمتابعة."),
         isAuth: true,
       };
     }
 
     if (error.isForbidden) {
       return {
-        title: 'تم رفض الطلب',
+        title: t("تم رفض الطلب"),
         detail:
-          'رفض الخادم مصدر الطلب أو رمز الحماية (CSRF). أعد تحميل الصفحة وحاول مرة أخرى.',
+          t("رفض الخادم مصدر الطلب أو رمز الحماية (CSRF). أعد تحميل الصفحة وحاول مرة أخرى."),
         isAuth: false,
       };
     }
 
     if (error.isNotFound) {
-      return { title: 'غير موجود', detail: error.message, isAuth: false };
+      return { title: t("غير موجود"), detail: error.message, isAuth: false };
     }
 
     if (error.isServiceUnavailable) {
       return {
-        title: 'إحدى الخدمات التي يعتمد عليها النظام غير متاحة',
+        title: t("إحدى الخدمات التي يعتمد عليها النظام غير متاحة"),
         detail: error.message,
         isAuth: false,
       };
     }
 
-    return { title: 'لم تنجح العملية', detail: error.message, isAuth: false };
+    return { title: t("لم تنجح العملية"), detail: error.message, isAuth: false };
   }
 
   if (error instanceof TypeError) {
     // `fetch` rejects with a TypeError when the network is unreachable.
     return {
-      title: 'تعذّر الوصول إلى الخادم',
+      title: t("تعذّر الوصول إلى الخادم"),
       detail:
-        'لم يستجب الخادم. تحقق من اتصالك، وإذا كنت تشغّل النظام محلياً فتأكد من أن الخادم يعمل.',
+        t("لم يستجب الخادم. تحقق من اتصالك، وإذا كنت تشغّل النظام محلياً فتأكد من أن الخادم يعمل."),
       isAuth: false,
     };
   }
 
   return {
-    title: 'حدث خطأ ما',
-    detail: error instanceof Error ? error.message : 'حدث خطأ غير متوقع.',
+    title: t("حدث خطأ ما"),
+    detail: error instanceof Error ? error.message : t("حدث خطأ غير متوقع."),
     isAuth: false,
   };
 }
@@ -214,7 +215,9 @@ export function LoadingBlock({ lines = 3 }: { lines?: number }) {
   );
 }
 
-export function InlineSpinner({ label = 'جارٍ التنفيذ…' }: { label?: string }) {
+export function InlineSpinner({ label: providedLabel }: { label?: string }) {
+  const { t } = useTranslations();
+  const label = providedLabel ?? t("جارٍ التنفيذ…");
   return (
     <span className="inline-flex items-center gap-2 text-sm text-slate-500">
       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -233,7 +236,7 @@ export function InlineSpinner({ label = 'جارٍ التنفيذ…' }: { label?
 export function SearchInput({
   value,
   onChange,
-  placeholder = 'بحث…',
+  placeholder: providedPlaceholder,
   className,
   autoFocus = false,
 }: {
@@ -243,24 +246,22 @@ export function SearchInput({
   className?: string;
   autoFocus?: boolean;
 }) {
+  const { t } = useTranslations();
+  const placeholder = providedPlaceholder ?? t("بحث…");
   const [localValue, setLocalValue] = React.useState(value);
 
-  // Keep in step when the caller resets the filter (for example on "Clear filters").
-  React.useEffect(() => {
+  // External resets and typing are separate events. Only typing starts a timer.
+  const [previous, setPrevious] = React.useState(value);
+  if (previous !== value) {
+    setPrevious(value);
     setLocalValue(value);
-  }, [value]);
-
+  }
+  const notify = React.useEffectEvent(onChange);
   React.useEffect(() => {
-    if (localValue === value) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => onChange(localValue), 300);
+    if (localValue === value) return;
+    const timer = window.setTimeout(() => notify(localValue), 300);
     return () => window.clearTimeout(timer);
-    // `value` and `onChange` are intentionally omitted: re-running on every render
-    // would restart the timer and the search would never fire.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localValue]);
+  }, [localValue, value]);
 
   return (
     <div className={cn('relative', className)}>
@@ -282,7 +283,7 @@ export function SearchInput({
           type="button"
           onClick={() => setLocalValue('')}
           className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-          aria-label="مسح البحث"
+          aria-label={t("مسح البحث")}
         >
           <X className="h-3.5 w-3.5" />
         </button>

@@ -86,8 +86,8 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       // A disabled button that is submitting should also be announced as busy, so
       // a screen reader user knows the click registered.
       aria-busy={isLoading || undefined}
-      disabled={asChild ? undefined : props.disabled || isLoading}
       {...props}
+      disabled={asChild ? undefined : props.disabled || isLoading}
     >
       {isLoading ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

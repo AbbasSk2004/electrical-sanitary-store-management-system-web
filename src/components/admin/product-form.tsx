@@ -1,17 +1,20 @@
 'use client';
 
+import Image from 'next/image';
+import { moneyPattern } from '@/lib/decimal-input';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImagePlus, RefreshCw, Star, Trash2, Upload } from 'lucide-react';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { ConfirmDialog, useConfirmAction } from '@/components/admin/confirm-dialog';
 import { PageHeader } from '@/components/admin/screen';
+import { ProductImage as ProductImageThumb } from '@/components/public/product-image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -27,6 +30,7 @@ import { Field, FormErrorSummary } from '@/components/ui/field';
 import { Checkbox, Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { useSettings } from '@/components/settings-provider';
 import { adminApi } from '@/lib/api/admin';
+import { invalidateStock } from '@/lib/api/admin/invalidate';
 import { ApiError } from '@/lib/api/api';
 import { formatMoney } from '@/lib/format';
 import {
@@ -36,6 +40,8 @@ import {
   uploadAndAttach,
 } from '@/lib/image-staging';
 import { useObjectUrl } from '@/lib/use-object-url';
+import { useTranslations } from '@/lib/i18n/client';
+import type { Translator } from '@/lib/i18n';
 import type { CategoryOption, ProductDetail, ProductImage } from '@/types/api';
 
 /**
@@ -79,10 +85,6 @@ import type { CategoryOption, ProductDetail, ProductImage } from '@/types/api';
  * the product saves but the image does not.
  */
 
-/** Money with the given number of decimal places, non-negative. */
-function moneyPattern(scale: number): RegExp {
-  return new RegExp(`^\\d+(?:\\.\\d{1,${scale}})?$`);
-}
 
 /**
  * Counts are validated as digit strings rather than `z.coerce.number()`.
@@ -94,48 +96,60 @@ function moneyPattern(scale: number): RegExp {
  */
 const integerPattern = /^\d+$/;
 
-const productFormSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'المنتج بحاجة إلى اسم')
-    .max(200, 'اجعل الاسم أقل من 200 حرف'),
+/**
+ * Built per render, not at module load: every message goes through `t()`, which
+ * reads the active locale. A module-level schema would freeze its messages in
+ * whatever language the module happened to be imported in.
+ */
+function buildProductFormSchema(t: Translator) {
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, t('المنتج بحاجة إلى اسم'))
+      .max(200, t('اجعل الاسم أقل من 200 حرف')),
 
-  categoryId: z.string().min(1, 'اختر تصنيفاً'),
+    categoryId: z.string().min(1, t('اختر تصنيفاً')),
 
-  sku: z
-    .string()
-    .trim()
-    .max(60, 'اجعل الرمز أقل من 60 حرفاً')
-    .optional(),
+    sku: z
+      .string()
+      .trim()
+      .max(60, t('اجعل الرمز أقل من 60 حرفاً'))
+      .optional(),
 
-  brand: z.string().trim().max(100, 'اجعل العلامة التجارية أقل من 100 حرف').optional(),
+    brand: z.string().trim().max(100, t('اجعل العلامة التجارية أقل من 100 حرف')).optional(),
 
-  unit: z.string().trim().min(1, 'حدّد وحدة، مثل: قطعة أو متر').max(20),
+    nameAr: z.string().trim().max(200),
+    unitAr: z.string().trim().max(20),
+    descriptionAr: z.string().trim().max(4000),
+    unit: z.string().trim().min(1, t('حدّد وحدة، مثل: قطعة أو متر')).max(20),
 
-  description: z.string().trim().max(4000, 'اجعل الوصف أقل من 4000 حرف').optional(),
+    description: z.string().trim().max(4000, t('اجعل الوصف أقل من 4000 حرف')).optional(),
 
-  // The cost basis keeps four decimals, matching the column and the server.
-  costPrice: z
-    .string()
-    .trim()
-    .regex(moneyPattern(4), 'استخدم رقماً بأربع خانات عشرية كحد أقصى، مثل 4.2500'),
+    // The cost basis keeps four decimals, matching the column and the server.
+    costPrice: z
+      .string()
+      .trim()
+      .regex(moneyPattern(4), t('استخدم رقماً بأربع خانات عشرية كحد أقصى، مثل 4.2500')),
 
-  sellingPrice: z
-    .string()
-    .trim()
-    .regex(moneyPattern(2), 'استخدم رقماً بخانتين عشريتين كحد أقصى، مثل 7.50')
-    .refine((value) => Number(value) > 0, 'يجب أن يكون سعر البيع أكبر من صفر'),
+    sellingPrice: z
+      .string()
+      .trim()
+      .regex(moneyPattern(2), t('استخدم رقماً بخانتين عشريتين كحد أقصى، مثل 7.50'))
+      .refine((value) => Number(value) > 0, t('يجب أن يكون سعر البيع أكبر من صفر')),
 
-  minimumStock: z.string().trim().regex(integerPattern, 'استخدم عدداً صحيحاً، مثل 10'),
+    minimumStock: z.string().trim().regex(integerPattern, t('استخدم عدداً صحيحاً، مثل 10')),
 
-  isActive: z.boolean(),
+    isActive: z.boolean(),
 
-  openingStockQuantity: z.string().trim().regex(integerPattern, 'استخدم عدداً صحيحاً، مثل 50'),
-});
+    openingStockQuantity: z.string().trim().regex(integerPattern, t('استخدم عدداً صحيحاً، مثل 50')),
+  });
+}
 
-type ProductFormValues = z.infer<typeof productFormSchema>;
+type ProductFormSchema = ReturnType<typeof buildProductFormSchema>;
+type ProductFormValues = z.infer<ProductFormSchema>;
 
+/** Unit suggestions are translation keys — rendered through `t(...)`. */
 const UNIT_SUGGESTIONS = [
   'قطعة',
   'متر',
@@ -149,10 +163,16 @@ const UNIT_SUGGESTIONS = [
 ];
 
 export function ProductForm({ product }: { product?: ProductDetail }) {
+  const { t } = useTranslations();
   const isEditing = Boolean(product);
+  // A background refresh must not replace the cost the user actually saw.
+  const [originalCost] = React.useState(product?.costPrice);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { currencySymbol, defaultMinimumStock } = useSettings();
+
+  // Rebuilt each render so validation messages follow the active locale.
+  const productFormSchema = React.useMemo(() => buildProductFormSchema(t), [t]);
 
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [unmappedErrors, setUnmappedErrors] = React.useState<string[]>([]);
@@ -168,12 +188,15 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
     defaultValues: {
-      name: product?.name ?? '',
+      nameAr: product?.nameAr ?? '',
+      unitAr: product?.unitAr ?? '',
+      descriptionAr: product?.descriptionAr ?? '',
+      name: product?.nameEn ?? '',
       categoryId: product?.category?.id ?? '',
       sku: product?.sku ?? '',
       brand: product?.brand ?? '',
-      unit: product?.unit ?? 'قطعة',
-      description: product?.description ?? '',
+      unit: product?.unitEn ?? 'piece',
+      description: product?.descriptionEn ?? '',
       costPrice: product?.costPrice ?? '',
       sellingPrice: product?.sellingPrice ?? '',
       minimumStock: String(product?.minimumStock ?? defaultMinimumStock),
@@ -189,12 +212,14 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     handleSubmit,
     formState: { errors, isSubmitting },
     setError,
-    watch,
   } = form;
 
   const createMutation = useMutation({
     mutationFn: (values: ProductFormValues) =>
       adminApi.products.create({
+        nameAr: values.nameAr,
+        unitAr: values.unitAr,
+        descriptionAr: values.descriptionAr,
         name: values.name,
         categoryId: values.categoryId,
         sku: values.sku || undefined,
@@ -212,13 +237,19 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
   const updateMutation = useMutation({
     mutationFn: (values: ProductFormValues) =>
       adminApi.products.update(product!.id, {
+        nameAr: values.nameAr,
+        unitAr: values.unitAr,
+        descriptionAr: values.descriptionAr,
         name: values.name,
         categoryId: values.categoryId,
         sku: values.sku || undefined,
         brand: values.brand || undefined,
         unit: values.unit,
         description: values.description || undefined,
-        costPrice: values.costPrice,
+        ...(values.costPrice === originalCost ? {} : {
+          costPrice: values.costPrice,
+          expectedCostPrice: originalCost,
+        }),
         sellingPrice: values.sellingPrice,
         minimumStock: Number(values.minimumStock),
         isActive: values.isActive,
@@ -256,7 +287,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     setSubmitError(
       error instanceof ApiError
         ? error.message
-        : 'تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.',
+        : t('تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.'),
     );
   }
 
@@ -282,8 +313,8 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     if (isEditing) {
       try {
         await updateMutation.mutateAsync(values);
-        toast.success('تم حفظ المنتج');
-        void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+        toast.success(t('تم حفظ المنتج'));
+        invalidateStock(queryClient);
         router.push('/admin/products');
       } catch (error) {
         applyServerErrors(error);
@@ -299,7 +330,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
       return;
     }
 
-    void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] });
+    invalidateStock(queryClient);
 
     const imageWasRequested = hasStagedImage(stagedImage);
 
@@ -314,23 +345,28 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
       } catch (error) {
         toast.error(
           error instanceof ApiError
-            ? `تم إنشاء المنتج، لكن تعذّر إضافة الصورة: ${error.message}`
-            : 'تم إنشاء المنتج، لكن تعذّر رفع الصورة. أضفها من صفحة المنتج.',
+            ? t('تم إنشاء المنتج، لكن تعذّر إضافة الصورة: {0}', [error.message])
+            : t('تم إنشاء المنتج، لكن تعذّر رفع الصورة. أضفها من صفحة المنتج.'),
         );
         router.push(`/admin/products/${created.id}`);
         return;
       }
     }
 
-    toast.success(imageWasRequested ? 'تم إنشاء المنتج وإضافة الصورة' : 'تم إنشاء المنتج');
+    toast.success(
+      imageWasRequested
+        ? t('تم إنشاء المنتج وإضافة الصورة')
+        : t('تم إنشاء المنتج'),
+    );
 
     // Straight into the edit view, where the rest of the images can be managed.
     router.push(`/admin/products/${created.id}`);
   }
 
-  const openingStock = watch('openingStockQuantity');
-  const costPrice = watch('costPrice');
-  const sellingPrice = watch('sellingPrice');
+  const [openingStock, costPrice, sellingPrice, unit] = useWatch({
+    control: form.control,
+    name: ['openingStockQuantity', 'costPrice', 'sellingPrice', 'unit'],
+  });
 
   // A live margin hint: the owner is pricing this while they look at it, and the
   // computation is a display convenience only — the server never uses it.
@@ -345,25 +381,29 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     const margin = price - cost;
     const percent = price === 0 ? 0 : (margin / price) * 100;
 
-    return `${formatMoney(margin, currencySymbol)} لكل ${watch('unit') || 'وحدة'} (${percent.toFixed(1)}%)`;
-  }, [costPrice, sellingPrice, currencySymbol, watch]);
+    return t('{0} لكل {1} ({2}%)', [
+      formatMoney(margin, currencySymbol),
+      unit || t('وحدة'),
+      percent.toFixed(1),
+    ]);
+  }, [costPrice, sellingPrice, currencySymbol, unit, t]);
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
       <PageHeader
-        title={isEditing ? 'تعديل منتج' : 'منتج جديد'}
+        title={isEditing ? t('تعديل منتج') : t('منتج جديد')}
         description={
           isEditing
-            ? 'لا يُعدَّل المخزون من هنا — استخدم تسوية مخزون ليكون للتغيير سبب في السجل.'
-            : 'أضف منتجاً إلى الكتالوج. يمكنك إدخال مخزونه الافتتاحي وصورته الآن.'
+            ? t('لا يُعدَّل المخزون من هنا — استخدم تسوية مخزون ليكون للتغيير سبب في السجل.')
+            : t('أضف منتجاً إلى الكتالوج. يمكنك إدخال مخزونه الافتتاحي وصورته الآن.')
         }
         actions={
           <>
             <Button type="button" variant="secondary" onClick={() => router.back()}>
-              إلغاء
+              {t('إلغاء')}
             </Button>
             <Button type="submit" isLoading={isSubmitting}>
-              {isEditing ? 'حفظ التعديلات' : 'إنشاء المنتج'}
+              {isEditing ? t('حفظ التعديلات') : t('إنشاء المنتج')}
             </Button>
           </>
         }
@@ -377,25 +417,25 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
         <div className="space-y-5 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>الأساسيات</CardTitle>
+              <CardTitle>{t('الأساسيات')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Field label="اسم المنتج" htmlFor="name" error={errors.name?.message} required>
+              <Field label={t('اسم المنتج بالإنجليزية')} htmlFor="name" error={errors.name?.message} required>
                 <Input
-                  id="name"
+                  id="name" dir="ltr" lang="en"
                   hasError={Boolean(errors.name)}
-                  placeholder="مثال: قاطع شنايدر أحادي القطب 16 أمبير"
+                  placeholder={t('مثال: قاطع شنايدر أحادي القطب 16 أمبير')}
                   {...register('name')}
                 />
               </Field>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
-                  label="التصنيف"
+                  label={t('التصنيف')}
                   htmlFor="categoryId"
                   error={errors.categoryId?.message}
                   required
-                  hint="أين يظهر هذا المنتج في واجهة المتجر."
+                  hint={t('أين يظهر هذا المنتج في واجهة المتجر.')}
                 >
                   <NativeSelect
                     id="categoryId"
@@ -404,22 +444,22 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                     {...register('categoryId')}
                   >
                     <option value="">
-                      {categoriesQuery.isPending ? 'جارٍ التحميل…' : 'اختر تصنيفاً'}
+                      {categoriesQuery.isPending ? t('جارٍ التحميل…') : t('اختر تصنيفاً')}
                     </option>
                     {categoriesQuery.data?.map((category: CategoryOption) => (
                       <option key={category.id} value={category.id}>
                         {category.name}
-                        {category.isActive ? '' : ' (غير فعّال)'}
+                        {category.isActive ? '' : ` (${t('غير فعّال')})`}
                       </option>
                     ))}
                   </NativeSelect>
                 </Field>
 
                 <Field
-                  label="رمز المنتج"
+                  label={t('رمز المنتج')}
                   htmlFor="sku"
                   error={errors.sku?.message}
-                  hint="يظهر في رسالة واتساب. اختياري."
+                  hint={t('يظهر في رسالة واتساب. اختياري.')}
                 >
                   <Input
                     id="sku"
@@ -431,7 +471,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="العلامة التجارية" htmlFor="brand" error={errors.brand?.message}>
+                <Field label={t('العلامة التجارية')} htmlFor="brand" error={errors.brand?.message}>
                   <Input
                     id="brand"
                     hasError={Boolean(errors.brand)}
@@ -441,46 +481,57 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 </Field>
 
                 <Field
-                  label="وحدة البيع"
+                  label={t('وحدة البيع بالإنجليزية')}
                   htmlFor="unit"
                   error={errors.unit?.message}
                   required
-                  hint="الوحدة التي يراها الزبون، مثل قطعة أو متر."
+                  hint={t('الوحدة التي يراها الزبون، مثل قطعة أو متر.')}
                 >
                   <Input
-                    id="unit"
+                    id="unit" dir="ltr" lang="en"
                     list="unit-suggestions"
                     hasError={Boolean(errors.unit)}
                     {...register('unit')}
                   />
                   <datalist id="unit-suggestions">
                     {UNIT_SUGGESTIONS.map((unit) => (
-                      <option key={unit} value={unit} />
+                      <option key={unit} value={t(unit)} />
                     ))}
                   </datalist>
                 </Field>
               </div>
 
               <Field
-                label="الوصف"
+                label={t('الوصف بالإنجليزية')}
                 htmlFor="description"
                 error={errors.description?.message}
-                hint="المواصفات التي يسأل عنها الزبائن: المقاس، القدرة، المعيار."
+                hint={t('المواصفات التي يسأل عنها الزبائن: المقاس، القدرة، المعيار.')}
               >
                 <Textarea
-                  id="description"
+                  id="description" dir="ltr" lang="en"
                   rows={5}
                   hasError={Boolean(errors.description)}
-                  placeholder="قاطع أحادي القطب، 16 أمبير، قدرة قطع 6 كيلو أمبير."
+                  placeholder={t('قاطع أحادي القطب، 16 أمبير، قدرة قطع 6 كيلو أمبير.')}
                   {...register('description')}
                 />
+              </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={t('الاسم بالعربية')} htmlFor="nameAr" error={errors.nameAr?.message}>
+                  <Input id="nameAr" dir="rtl" lang="ar" maxLength={200} {...register('nameAr')} />
+                </Field>
+                <Field label={t('الوحدة بالعربية')} htmlFor="unitAr" error={errors.unitAr?.message}>
+                  <Input id="unitAr" dir="rtl" lang="ar" maxLength={20} {...register('unitAr')} />
+                </Field>
+              </div>
+              <Field label={t('الوصف بالعربية')} htmlFor="descriptionAr" error={errors.descriptionAr?.message}>
+                <Textarea id="descriptionAr" lang="ar" dir="rtl" maxLength={4000} rows={3} {...register('descriptionAr')} />
               </Field>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>الصور</CardTitle>
+              <CardTitle>{t('الصور')}</CardTitle>
             </CardHeader>
             <CardContent>
               {isEditing && product ? (
@@ -500,16 +551,16 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
         <div className="space-y-5">
           <Card>
             <CardHeader>
-              <CardTitle>التسعير</CardTitle>
+              <CardTitle>{t('التسعير')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <Field
-                label="سعر التكلفة"
+                label={t('سعر التكلفة')}
                 htmlFor="costPrice"
                 error={errors.costPrice?.message}
                 required
-                aside="ما تدفعه"
-                hint="حتى أربع خانات عشرية. تُحدّثه المشتريات تلقائياً."
+                aside={t('ما تدفعه')}
+                hint={t('حتى أربع خانات عشرية. تُحدّثه المشتريات تلقائياً.')}
               >
                 <Input
                   id="costPrice"
@@ -522,11 +573,11 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
               </Field>
 
               <Field
-                label="سعر البيع"
+                label={t('سعر البيع')}
                 htmlFor="sellingPrice"
                 error={errors.sellingPrice?.message}
                 required
-                aside="ما يدفعه الزبون"
+                aside={t('ما يدفعه الزبون')}
               >
                 <Input
                   id="sellingPrice"
@@ -540,7 +591,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
 
               {marginHint ? (
                 <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                  الهامش: <span className="font-medium tabular">{marginHint}</span>
+                  {t('الهامش:')} <span className="font-medium tabular">{marginHint}</span>
                 </p>
               ) : null}
             </CardContent>
@@ -548,38 +599,43 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>المخزون</CardTitle>
+              <CardTitle>{t('المخزون')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {isEditing && product ? (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3">
                   <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                    المتوفر
+                    {t('المتوفر')}
                   </p>
                   <p className="mt-0.5 text-2xl font-semibold tabular text-slate-900">
                     {product.stockQuantity}
                     <span className="ms-1 text-sm font-normal text-slate-500">{product.unit}</span>
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    يتغيّر عبر المشتريات والمبيعات والتسويات فقط.
+                    {t('يتغيّر عبر المشتريات والمبيعات والتسويات فقط.')}
                   </p>
                 </div>
               ) : (
                 <Field
-                  label="المخزون الافتتاحي"
+                  label={t('المخزون الافتتاحي')}
                   htmlFor="openingStockQuantity"
                   error={errors.openingStockQuantity?.message}
-                  hint="ما هو موجود على الرف الآن. يُسجَّل كحركة رصيد افتتاحي."
+                  hint={t('ما هو موجود على الرف الآن. يُسجَّل كحركة رصيد افتتاحي.')}
                   aside={
                     Number(openingStock) > 0
-                      ? `بقيمة ${formatMoney(Number(costPrice || 0) * Number(openingStock || 0), currencySymbol)}`
+                      ? t('بقيمة {0}', [
+                          formatMoney(
+                            Number(costPrice || 0) * Number(openingStock || 0),
+                            currencySymbol,
+                          ),
+                        ])
                       : undefined
                   }
                 >
                   <Input
                     id="openingStockQuantity"
                     inputMode="numeric"
-                    suffix="وحدة"
+                    suffix={t('وحدة')}
                     hasError={Boolean(errors.openingStockQuantity)}
                     {...register('openingStockQuantity')}
                   />
@@ -587,15 +643,15 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
               )}
 
               <Field
-                label="حد إعادة الطلب"
+                label={t('حد إعادة الطلب')}
                 htmlFor="minimumStock"
                 error={errors.minimumStock?.message}
-                hint="يُعتبر المنتج منخفض المخزون عند هذه الكمية أو أقل."
+                hint={t('يُعتبر المنتج منخفض المخزون عند هذه الكمية أو أقل.')}
               >
                 <Input
                   id="minimumStock"
                   inputMode="numeric"
-                  suffix="وحدة"
+                  suffix={t('وحدة')}
                   hasError={Boolean(errors.minimumStock)}
                   {...register('minimumStock')}
                 />
@@ -605,16 +661,15 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>الظهور</CardTitle>
+              <CardTitle>{t('الظهور')}</CardTitle>
             </CardHeader>
             <CardContent>
               <Checkbox
-                label="إظهار في واجهة المتجر"
+                label={t('إظهار في واجهة المتجر')}
                 {...register('isActive')}
               />
               <p className="mt-2 text-xs leading-relaxed text-slate-500">
-                المنتج المخفي يبقى في تقاريرك وسجلك، لكن لا يمكن بيعه أو طلبه، ويختفي من
-                الكتالوج العام.
+                {t('المنتج المخفي يبقى في تقاريرك وسجلك، لكن لا يمكن بيعه أو طلبه، ويختفي من الكتالوج العام.')}
               </p>
             </CardContent>
           </Card>
@@ -641,20 +696,20 @@ function StagedImageFields({
   onChange: (image: StagedImage) => void;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
 }) {
+  const { t } = useTranslations();
   const previewUrl = useObjectUrl(image.file);
 
   return (
     <div className="space-y-3">
       <p className="text-sm leading-relaxed text-slate-600">
-        اختر صورة الآن إن أردت — لن تُرفع قبل أن تُحفظ المنتج. يمكنك أيضاً تركها وإضافتها
-        لاحقاً من صفحة المنتج.
+        {t('اختر صورة الآن إن أردت — لن تُرفع قبل أن تُحفظ المنتج. يمكنك أيضاً تركها وإضافتها لاحقاً من صفحة المنتج.')}
       </p>
 
       {previewUrl ? (
         <div className="relative h-40 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white">
           {/* A local, not-yet-uploaded file: the preview comes from the browser, not
               from the network. */}
-          <img src={previewUrl} alt="معاينة الصورة المختارة" className="h-full w-full object-contain p-2" />
+          <Image unoptimized width={160} height={160} src={previewUrl} alt={t('معاينة الصورة المختارة')} className="h-full w-full object-contain p-2" />
         </div>
       ) : null}
 
@@ -680,7 +735,7 @@ function StagedImageFields({
           onClick={() => fileInputRef.current?.click()}
           icon={<Upload className="h-4 w-4" />}
         >
-          اختيار صورة من الجهاز
+          {t('اختيار صورة من الجهاز')}
         </Button>
 
         {image.file ? (
@@ -690,14 +745,14 @@ function StagedImageFields({
               type="button"
               onClick={() => onChange(EMPTY_STAGED_IMAGE)}
               className="rounded p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
-              aria-label="إلغاء اختيار الصورة"
+              aria-label={t('إلغاء اختيار الصورة')}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </>
         ) : (
           <span className="text-xs text-slate-500">
-            JPEG أو PNG أو WebP أو AVIF · حتى 5 ميغابايت
+            {t('JPEG أو PNG أو WebP أو AVIF · حتى 5 ميغابايت')}
           </span>
         )}
       </div>
@@ -705,8 +760,8 @@ function StagedImageFields({
       <Input
         value={image.url}
         onChange={(event) => onChange({ file: null, url: event.target.value })}
-        placeholder="…أو الصق رابط صورة مستضافة"
-        aria-label="رابط الصورة"
+        placeholder={t('…أو الصق رابط صورة مستضافة')}
+        aria-label={t('رابط الصورة')}
         prefix={<ImagePlus className="h-4 w-4" />}
       />
     </div>
@@ -733,6 +788,7 @@ function StagedImageFields({
  * "upload" step: the save action is what uploads and persists.
  */
 function ProductImagesPanel({ product }: { product: ProductDetail }) {
+  const { t } = useTranslations();
   const queryClient = useQueryClient();
   const [imageUrl, setImageUrl] = React.useState('');
   const [uploadError, setUploadError] = React.useState<string | null>(null);
@@ -772,7 +828,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
         adminApi.products.addImage(product.id, source),
       ),
     onSuccess: () => {
-      toast.success('تمت إضافة الصورة');
+      toast.success(t('تمت إضافة الصورة'));
       setUploadError(null);
       setPendingFile(null);
       refresh();
@@ -781,7 +837,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
       setUploadError(
         error instanceof ApiError
           ? error.message
-          : 'تعذّر رفع الصورة. يمكنك إضافتها عبر رابط بدلاً من ذلك.',
+          : t('تعذّر رفع الصورة. يمكنك إضافتها عبر رابط بدلاً من ذلك.'),
       );
     },
   });
@@ -789,12 +845,12 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
   const addByUrlMutation = useMutation({
     mutationFn: (url: string) => adminApi.products.addImage(product.id, { imageUrl: url }),
     onSuccess: () => {
-      toast.success('تمت إضافة الصورة');
+      toast.success(t('تمت إضافة الصورة'));
       setImageUrl('');
       refresh();
     },
     onError: (error) => {
-      toast.error(error instanceof ApiError ? error.message : 'تعذّر إضافة هذا الرابط.');
+      toast.error(error instanceof ApiError ? error.message : t('تعذّر إضافة هذا الرابط.'));
     },
   });
 
@@ -804,7 +860,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
     onSuccess: () => {
       refresh();
     },
-    onError: () => toast.error('تعذّر تعيين الصورة الرئيسية.'),
+    onError: () => toast.error(t('تعذّر تعيين الصورة الرئيسية.')),
   });
 
   const replaceMutation = useMutation({
@@ -813,14 +869,14 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
         adminApi.products.replaceImage(product.id, imageId, source),
       ),
     onSuccess: () => {
-      toast.success('تم استبدال الصورة');
+      toast.success(t('تم استبدال الصورة'));
       closeReplaceDialog();
       refresh();
     },
     onError: (error) => {
       // The dialog stays open so the owner can retry without reselecting the file.
       setReplaceError(
-        error instanceof ApiError ? error.message : 'تعذّر استبدال الصورة. حاول مرة أخرى.',
+        error instanceof ApiError ? error.message : t('تعذّر استبدال الصورة. حاول مرة أخرى.'),
       );
     },
   });
@@ -828,20 +884,20 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
   const removeMutation = useMutation({
     mutationFn: (imageId: string) => adminApi.products.removeImage(product.id, imageId),
     onSuccess: () => {
-      toast.success('تمت إزالة الصورة');
+      toast.success(t('تمت إزالة الصورة'));
       confirm.close();
       setPendingRemoval(null);
       refresh();
     },
     onError: (error) => {
-      confirm.setError(error instanceof ApiError ? error.message : 'تعذّر إزالة الصورة.');
+      confirm.setError(error instanceof ApiError ? error.message : t('تعذّر إزالة الصورة.'));
     },
   });
 
   return (
     <div className="space-y-4">
       {images.length === 0 ? (
-        <p className="text-sm text-slate-500">لا صور بعد.</p>
+        <p className="text-sm text-slate-500">{t('لا صور بعد.')}</p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {images.map((image) => (
@@ -850,18 +906,18 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
               className="group relative overflow-hidden rounded-lg border border-slate-200 bg-white"
             >
               <div className="relative aspect-square">
-                <Image
+                <ProductImageThumb
                   src={image.imageUrl}
                   alt=""
-                  fill
                   sizes="(max-width: 640px) 50vw, 200px"
-                  className="object-contain p-2"
+                  fit="contain"
+                  className="p-2"
                 />
               </div>
 
               {image.isPrimary ? (
                 <span className="absolute start-2 top-2 rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white">
-                  رئيسية
+                  {t('رئيسية')}
                 </span>
               ) : null}
 
@@ -869,7 +925,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
                 {image.isPrimary ? (
                   <span className="flex items-center gap-1 text-[11px] text-slate-400">
                     <Star className="h-3 w-3" aria-hidden="true" />
-                    تظهر أولاً
+                    {t('تظهر أولاً')}
                   </span>
                 ) : (
                   <button
@@ -877,7 +933,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
                     onClick={() => setPrimaryMutation.mutate(image.id)}
                     className="text-[11px] font-medium text-brand-700 hover:underline"
                   >
-                    اجعلها الرئيسية
+                    {t('اجعلها الرئيسية')}
                   </button>
                 )}
 
@@ -890,7 +946,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
                       setReplacing(image);
                     }}
                     className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                    aria-label="استبدال الصورة"
+                    aria-label={t('استبدال الصورة')}
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                   </button>
@@ -902,7 +958,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
                       confirm.request();
                     }}
                     className="rounded p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
-                    aria-label="إزالة الصورة"
+                    aria-label={t('إزالة الصورة')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -939,26 +995,26 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
             onClick={() => fileInputRef.current?.click()}
             icon={<Upload className="h-4 w-4" />}
           >
-            {pendingFile ? 'اختيار صورة أخرى' : 'اختيار صورة من الجهاز'}
+            {pendingFile ? t('اختيار صورة أخرى') : t('اختيار صورة من الجهاز')}
           </Button>
           <p className="self-center text-xs text-slate-500">
-            JPEG أو PNG أو WebP أو AVIF · حتى 5 ميغابايت
+            {t('JPEG أو PNG أو WebP أو AVIF · حتى 5 ميغابايت')}
           </p>
         </div>
 
         {pendingFile && pendingPreviewUrl ? (
           <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
             <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-white">
-              <img
+              <Image unoptimized width={160} height={160}
                 src={pendingPreviewUrl}
-                alt="معاينة الصورة المختارة"
+                alt={t('معاينة الصورة المختارة')}
                 className="h-full w-full object-contain"
               />
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-slate-700">{pendingFile.name}</p>
               <p className="mt-0.5 text-xs text-slate-500">
-                لم تُرفع بعد — تُرفع وتُضاف عند الضغط على «إضافة الصورة».
+                {t('لم تُرفع بعد — تُرفع وتُضاف عند الضغط على «إضافة الصورة».')}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button
@@ -968,7 +1024,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
                   icon={<Upload className="h-4 w-4" />}
                   onClick={() => uploadMutation.mutate(pendingFile)}
                 >
-                  إضافة الصورة
+                  {t('إضافة الصورة')}
                 </Button>
                 <Button
                   type="button"
@@ -977,7 +1033,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
                   disabled={uploadMutation.isPending}
                   onClick={() => setPendingFile(null)}
                 >
-                  إلغاء
+                  {t('إلغاء')}
                 </Button>
               </div>
             </div>
@@ -990,8 +1046,8 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
           <Input
             value={imageUrl}
             onChange={(event) => setImageUrl(event.target.value)}
-            placeholder="…أو الصق رابط صورة"
-            aria-label="رابط الصورة"
+            placeholder={t('…أو الصق رابط صورة')}
+            aria-label={t('رابط الصورة')}
             prefix={<ImagePlus className="h-4 w-4" />}
           />
           <Button
@@ -1002,7 +1058,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
             isLoading={addByUrlMutation.isPending}
             onClick={() => addByUrlMutation.mutate(imageUrl.trim())}
           >
-            إضافة عبر رابط
+            {t('إضافة عبر رابط')}
           </Button>
         </div>
       </div>
@@ -1017,10 +1073,9 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>استبدال الصورة</DialogTitle>
+            <DialogTitle>{t('استبدال الصورة')}</DialogTitle>
             <DialogDescription>
-              تُستبدل الصورة في مكانها نفسه، ويُحذف الملف القديم من مضيف الصور بعد نجاح
-              الاستبدال.
+              {t('تُستبدل الصورة في مكانها نفسه، ويُحذف الملف القديم من مضيف الصور بعد نجاح الاستبدال.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -1041,9 +1096,9 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
 
             {replacementPreviewUrl ? (
               <div className="relative h-32 w-32 overflow-hidden rounded-lg border border-slate-200 bg-white">
-                <img
+                <Image unoptimized width={160} height={160}
                   src={replacementPreviewUrl}
-                  alt="معاينة الصورة البديلة"
+                  alt={t('معاينة الصورة البديلة')}
                   className="h-full w-full object-contain p-2"
                 />
               </div>
@@ -1056,7 +1111,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
                 onClick={() => replaceFileInputRef.current?.click()}
                 icon={<Upload className="h-4 w-4" />}
               >
-                اختيار صورة من الجهاز
+                {t('اختيار صورة من الجهاز')}
               </Button>
               {replacement.file ? (
                 <>
@@ -1065,7 +1120,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
                     type="button"
                     onClick={() => setReplacement(EMPTY_STAGED_IMAGE)}
                     className="rounded p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
-                    aria-label="إلغاء اختيار الصورة"
+                    aria-label={t('إلغاء اختيار الصورة')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1076,8 +1131,8 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
             <Input
               value={replacement.url}
               onChange={(event) => setReplacement({ file: null, url: event.target.value })}
-              placeholder="…أو الصق رابط صورة مستضافة"
-              aria-label="رابط الصورة البديلة"
+              placeholder={t('…أو الصق رابط صورة مستضافة')}
+              aria-label={t('رابط الصورة البديلة')}
               prefix={<ImagePlus className="h-4 w-4" />}
             />
 
@@ -1086,7 +1141,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
 
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={closeReplaceDialog}>
-              إلغاء
+              {t('إلغاء')}
             </Button>
             <Button
               type="button"
@@ -1098,7 +1153,7 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
                 }
               }}
             >
-              استبدال الصورة
+              {t('استبدال الصورة')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1112,9 +1167,9 @@ function ProductImagesPanel({ product }: { product: ProductDetail }) {
             setPendingRemoval(null);
           }
         }}
-        title="إزالة هذه الصورة؟"
-        description="تُحذف الصورة من المنتج ومن مضيف الصور."
-        confirmLabel="إزالة الصورة"
+        title={t('إزالة هذه الصورة؟')}
+        description={t('تُحذف الصورة من المنتج ومن مضيف الصور.')}
+        confirmLabel={t('إزالة الصورة')}
         isPending={removeMutation.isPending}
         error={confirm.error}
         onConfirm={() => {

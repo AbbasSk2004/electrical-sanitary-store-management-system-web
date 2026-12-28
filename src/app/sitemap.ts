@@ -44,7 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   try {
     const [products, categories] = await Promise.all([
       productsApi.sitemapEntries(),
-      categoriesApi.list(),
+      categoriesApi.list('en'),
     ]);
 
     return [

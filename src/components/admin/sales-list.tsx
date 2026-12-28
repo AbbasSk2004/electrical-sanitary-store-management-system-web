@@ -21,8 +21,9 @@ import {
   TableScroll,
 } from '@/components/ui/table';
 import { adminApi } from '@/lib/api/admin';
-import { dateInputToInstant, formatDate, formatMoney, formatNumber } from '@/lib/format';
-import { resolvePreset } from '@/lib/dates';
+import { formatDate, formatMoney, formatNumber } from '@/lib/format';
+import { useListDates } from '@/lib/use-list-dates';
+import { useTranslations } from '@/lib/i18n/client';
 
 /**
  * The sales list, shared by `/admin/sales` and `/admin/sales/returns`.
@@ -36,17 +37,12 @@ import { resolvePreset } from '@/lib/dates';
  * owner can see the whole story rather than an isolated credit note.
  */
 export function SalesListPage({ mode = 'sales' }: { mode?: 'sales' | 'returns' }) {
+  const { t } = useTranslations();
   const { currencySymbol } = useSettings();
   const isReturns = mode === 'returns';
 
-  const [from, setFrom] = React.useState(resolvePreset('last30').from.slice(0, 10));
-  const [to, setTo] = React.useState(new Date().toISOString().slice(0, 10));
+  const { from, to, setFrom, setTo, range } = useListDates('last30');
   const [page, setPage] = React.useState(1);
-
-  const range = {
-    from: dateInputToInstant(from, 'start'),
-    to: dateInputToInstant(to, 'end'),
-  };
 
   const salesQuery = useQuery({
     queryKey: ['admin', 'sales', { from, to, page }],
@@ -65,24 +61,24 @@ export function SalesListPage({ mode = 'sales' }: { mode?: 'sales' | 'returns' }
   return (
     <div className="space-y-5">
       <PageHeader
-        title={isReturns ? 'مرتجعات المبيعات' : 'المبيعات'}
+        title={isReturns ? t("مرتجعات المبيعات") : t("المبيعات")}
         description={
           isReturns
-            ? 'بضاعة أعادها الزبائن. يرتفع المخزون ويحتفظ البيع الأصلي بسجله.'
-            : 'مبيعات نقدية مسجّلة عند الصندوق. الإجماليات وتكلفة البضاعة يحسبها الخادم.'
+            ? t("بضاعة أعادها الزبائن. يرتفع المخزون ويحتفظ البيع الأصلي بسجله.")
+            : t("مبيعات نقدية مسجّلة عند الصندوق. الإجماليات وتكلفة البضاعة يحسبها الخادم.")
         }
         actions={
           isReturns ? (
             <Button asChild variant="secondary" icon={<Receipt className="h-4 w-4" />}>
-              <Link href="/admin/sales">كل المبيعات</Link>
+              <Link href="/admin/sales">{t("كل المبيعات")}</Link>
             </Button>
           ) : (
             <>
               <Button asChild variant="secondary" icon={<RotateCcw className="h-4 w-4" />}>
-                <Link href="/admin/sales/returns">المرتجعات</Link>
+                <Link href="/admin/sales/returns">{t("المرتجعات")}</Link>
               </Button>
               <Button asChild icon={<Plus className="h-4 w-4" />}>
-                <Link href="/admin/sales/new">تسجيل عملية بيع</Link>
+                <Link href="/admin/sales/new">{t("تسجيل عملية بيع")}</Link>
               </Button>
             </>
           )
@@ -92,9 +88,7 @@ export function SalesListPage({ mode = 'sales' }: { mode?: 'sales' | 'returns' }
       <Card>
         <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-3 sm:flex-row sm:items-end">
           <div className="flex flex-1 flex-wrap gap-2">
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-              من
-              <Input
+            <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("من تاريخ")}<Input
                 type="date"
                 value={from}
                 max={to}
@@ -105,9 +99,7 @@ export function SalesListPage({ mode = 'sales' }: { mode?: 'sales' | 'returns' }
                 className="w-40"
               />
             </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
-              إلى
-              <Input
+            <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">{t("إلى تاريخ")}<Input
                 type="date"
                 value={to}
                 min={from}
@@ -130,16 +122,14 @@ export function SalesListPage({ mode = 'sales' }: { mode?: 'sales' | 'returns' }
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>التاريخ</TableHeaderCell>
-                  <TableHeaderCell>المرجع</TableHeaderCell>
+                  <TableHeaderCell>{t("التاريخ")}</TableHeaderCell>
+                  <TableHeaderCell>{t("المرجع")}</TableHeaderCell>
                   <TableHeaderCell className="hidden md:table-cell">
-                    {isReturns ? 'السبب' : 'ملاحظة'}
+                    {isReturns ? t("السبب") : t("ملاحظة")}
                   </TableHeaderCell>
-                  <TableHeaderCell numeric>الوحدات</TableHeaderCell>
-                  <TableHeaderCell numeric className="hidden lg:table-cell">
-                    المُرتجَع
-                  </TableHeaderCell>
-                  <TableHeaderCell numeric>الإجمالي</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("الوحدات")}</TableHeaderCell>
+                  <TableHeaderCell numeric className="hidden lg:table-cell">{t("المُرتجَع")}</TableHeaderCell>
+                  <TableHeaderCell numeric>{t("الإجمالي")}</TableHeaderCell>
                 </TableRow>
               </TableHead>
 
@@ -149,16 +139,16 @@ export function SalesListPage({ mode = 'sales' }: { mode?: 'sales' | 'returns' }
                 ) : (query.data?.items.length ?? 0) === 0 ? (
                   <TableEmptyState
                     colSpan={6}
-                    title={isReturns ? 'لا مرتجعات في هذه الفترة' : 'لا مبيعات في هذه الفترة'}
+                    title={isReturns ? t("لا مرتجعات في هذه الفترة") : t("لا مبيعات في هذه الفترة")}
                     description={
                       isReturns
-                        ? 'تظهر المرتجعات هنا عندما يعيد الزبون بضاعة.'
-                        : 'وسّع نطاق التاريخ، أو سجّل عملية بيع.'
+                        ? t("تظهر المرتجعات هنا عندما يعيد الزبون بضاعة.")
+                        : t("وسّع نطاق التاريخ، أو سجّل عملية بيع.")
                     }
                     action={
                       isReturns ? undefined : (
                         <Button asChild size="sm">
-                          <Link href="/admin/sales/new">تسجيل عملية بيع</Link>
+                          <Link href="/admin/sales/new">{t("تسجيل عملية بيع")}</Link>
                         </Button>
                       )
                     }
