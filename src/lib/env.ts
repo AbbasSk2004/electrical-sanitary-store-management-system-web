@@ -65,7 +65,16 @@ export const EXTRA_IMAGE_HOSTS = (process.env.NEXT_PUBLIC_IMAGE_HOSTS ?? '')
   .map((host) => host.trim().toLowerCase())
   .filter(Boolean);
 
-export const IMAGE_OPTIMISER_HOSTS = ['res.cloudinary.com', ...EXTRA_IMAGE_HOSTS];
+const IMAGE_OPTIMISER_HOSTS = ['res.cloudinary.com', ...EXTRA_IMAGE_HOSTS];
+
+export function hostIsOptimisable(url: string): boolean {
+  try {
+    const { hostname, protocol } = new URL(url);
+    return protocol === 'https:' && IMAGE_OPTIMISER_HOSTS.includes(hostname);
+  } catch {
+    return false;
+  }
+}
 
 export const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 

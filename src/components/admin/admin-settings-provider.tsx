@@ -53,17 +53,21 @@ const FALLBACK_SETTINGS: AdminStoreSettings = {
   defaultMinimumStock: 0,
 };
 
-export function AdminSettingsProvider({ children }: { children: React.ReactNode }) {
-  const { data, isPending } = useQuery({
+/** Shared by the sidebar, workspace and editor. Only fetch after authentication. */
+export function useAdminSettings(enabled = true) {
+  return useQuery({
+    enabled,
     queryKey: ADMIN_SETTINGS_QUERY_KEY,
     queryFn: adminApi.settings.get,
     // Settings change rarely; a minute of staleness costs nothing and saves a
     // request on every navigation.
     staleTime: 60_000,
-    // One retry is handled by the query client; a second failure falls through to
-    // the fallback below rather than blocking the admin.
     retry: false,
   });
+}
+
+export function AdminSettingsProvider({ children }: { children: React.ReactNode }) {
+  const { data, isPending } = useAdminSettings();
 
   if (isPending) {
     return (
@@ -80,5 +84,9 @@ export function AdminSettingsProvider({ children }: { children: React.ReactNode 
     );
   }
 
-  return <SettingsProvider settings={data ?? FALLBACK_SETTINGS}>{children}</SettingsProvider>;
+  return (
+    <SettingsProvider settings={data ?? FALLBACK_SETTINGS}>
+      {children}
+    </SettingsProvider>
+  );
 }

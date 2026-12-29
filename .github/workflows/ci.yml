@@ -16,7 +16,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       API_URL: http://127.0.0.1:3001
       BACKEND_URL: http://127.0.0.1:3001
@@ -32,4 +32,9 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Cache translation models
+        uses: actions/cache@v4
+        with:
+          path: .next/cache/translation
+          key: firefox-translations-${{ hashFiles('scripts/prepare-translator.mjs') }}
       - run: npm run build

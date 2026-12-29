@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import { AdminSettingsProvider } from '@/components/admin/admin-settings-provider';
 import { AdminShell } from '@/components/admin/admin-shell';
+import { settingsApi } from '@/lib/api/public';
 
 /**
  * The authenticated admin area.
@@ -21,9 +22,11 @@ import { AdminShell } from '@/components/admin/admin-shell';
  * the cookie and form a second, weaker opinion about who is signed in. There is one
  * authority, and it answers with a 401.
  */
-export default function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminDashboardLayout({ children }: { children: React.ReactNode }) {
+  // Supply the tab icon even on a direct load, before the session check finishes.
+  const branding = await settingsApi.get().catch(() => undefined);
   return (
-    <AdminShell>
+    <AdminShell initialLogoUrl={branding?.logoUrl}>
       <AdminSettingsProvider>{children}</AdminSettingsProvider>
     </AdminShell>
   );

@@ -23,8 +23,6 @@ interface SettingsContextValue {
   currencySymbol: string;
   /** `USD`, `LBP` — the ISO code, for labels that need to be unambiguous. */
   currencyCode: string;
-  /** True when the owner has not set a WhatsApp number yet. */
-  whatsappConfigured: boolean;
   /**
    * Default reorder level used to pre-fill a new product.
    *
@@ -55,7 +53,6 @@ export function SettingsProvider({
       settings,
       currencySymbol: settings.currencySymbol || '$',
       currencyCode: settings.currencyCode || 'USD',
-      whatsappConfigured: settings.whatsappNumber.trim().length > 0,
       defaultMinimumStock: settings.defaultMinimumStock ?? 0,
     }),
     [settings],

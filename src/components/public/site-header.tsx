@@ -1,30 +1,15 @@
 'use client';
 
-import { Menu, MessageCircle, Phone, Search, X } from 'lucide-react';
+import { Menu, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
 
-import { StoreLogo } from '@/components/public/store-logo';
-import { Button } from '@/components/ui/button';
+import { StoreLogo } from '@/components/store-logo';
 import { useSettings } from '@/components/settings-provider';
 import { LanguageToggle } from '@/components/language-toggle';
 import { useTranslations } from '@/lib/i18n/client';
-import { whatsappLink, generalEnquiryMessage } from '@/lib/whatsapp';
 import { cn } from '@/lib/utils';
-
-/**
- * The storefront header.
- *
- * A client component for one reason: it needs to know the current path (to mark the
- * active link) and it owns the mobile menu's open state. Everything it renders that
- * is content — the store name, the phone number — comes from the settings handed
- * down by the server layout, so the header is never the thing that is still loading.
- *
- * On a phone it collapses to: logo, search, and a WhatsApp button. The menu holds
- * navigation and contact, because a shopping customer on a phone wants search and
- * contact far more often than they want a list of sections.
- */
 
 /** Labels are translation keys — render them through `t(...)`. */
 const NAV_LINKS = [
@@ -35,7 +20,7 @@ const NAV_LINKS = [
 
 export function SiteHeader() {
   const { t } = useTranslations();
-  const { settings, whatsappConfigured } = useSettings();
+  const { settings } = useSettings();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = React.useState(false);
 
@@ -70,7 +55,7 @@ export function SiteHeader() {
           href="/"
           className="flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         >
-          <StoreLogo logoUrl={settings.logoUrl} storeName={settings.storeName} />
+          <StoreLogo logoUrl={settings.logoUrl} />
           <span className="truncate text-sm font-semibold tracking-tight text-slate-900 sm:text-base">
             {settings.storeName}
           </span>
@@ -104,28 +89,6 @@ export function SiteHeader() {
           >
             <Search className="h-5 w-5" />
           </Link>
-
-          {settings.phone ? (
-            <a
-              href={`tel:${settings.phone.replace(/\s/g, '')}`}
-              className="hidden items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 lg:flex"
-            >
-              <Phone className="h-4 w-4" aria-hidden="true" />
-              {settings.phone}
-            </a>
-          ) : null}
-
-          {whatsappConfigured ? (
-            <a
-              href={whatsappLink(settings.whatsappNumber, generalEnquiryMessage(t, settings.storeName))}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden h-10 items-center gap-2 rounded-lg bg-whatsapp px-3.5 text-sm font-medium text-white transition-colors hover:bg-whatsapp-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-whatsapp focus-visible:ring-offset-2 sm:flex"
-            >
-              <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              {t('واتساب')}
-            </a>
-          ) : null}
 
           <button
             type="button"
@@ -163,38 +126,6 @@ export function SiteHeader() {
                 </li>
               ))}
             </ul>
-
-            <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
-              {settings.phone ? (
-                <a
-                  href={`tel:${settings.phone.replace(/\s/g, '')}`}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <Phone className="h-4 w-4" aria-hidden="true" />
-                  {settings.phone}
-                </a>
-              ) : null}
-
-              {whatsappConfigured ? (
-                <Button
-                  asChild
-                  variant="whatsapp"
-                  className="w-full"
-                  icon={<MessageCircle className="h-4 w-4" />}
-                >
-                  <a
-                    href={whatsappLink(
-                      settings.whatsappNumber,
-                      generalEnquiryMessage(t, settings.storeName),
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t('راسلنا على واتساب')}
-                  </a>
-                </Button>
-              ) : null}
-            </div>
           </nav>
         </div>
       ) : null}

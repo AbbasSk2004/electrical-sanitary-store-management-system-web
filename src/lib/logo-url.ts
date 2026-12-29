@@ -69,12 +69,16 @@ function withTransformation(url: string, transform: string): string {
  * `c_pad` rather than `c_fill`: cropping a wide wordmark to a square is as likely to cut
  * the name off as to enlarge it, and the tab is the store's only mark there.
  */
-export function getFaviconUrl(logoUrl?: string | null, size = 64): string | undefined {
-  if (!logoUrl) {
-    return undefined;
-  }
-
+function getFaviconUrl(logoUrl: string, size: number): string {
   return withTransformation(logoUrl, `c_pad,b_transparent,w_${size},h_${size},f_png,q_auto`);
+}
+
+/** Keep the default icon out of app/ so Next cannot override the owner's icon. */
+export function getStoreIcons(logoUrl: string) {
+  const url = logoUrl.trim();
+  return url
+    ? { icon: getFaviconUrl(url, 64), apple: getFaviconUrl(url, 180) }
+    : { icon: '/brand/storefront-icon.svg', apple: undefined };
 }
 
 /**
@@ -84,9 +88,10 @@ export function getFaviconUrl(logoUrl?: string | null, size = 64): string | unde
  * own background — so this one is padded onto white.
  */
 export function getSocialImageUrl(logoUrl?: string | null): string | undefined {
-  if (!logoUrl) {
+  const url = logoUrl?.trim();
+  if (!url) {
     return undefined;
   }
 
-  return withTransformation(logoUrl, 'c_pad,b_white,w_1200,h_630,f_png,q_auto');
+  return withTransformation(url, 'c_pad,b_white,w_1200,h_630,f_png,q_auto');
 }

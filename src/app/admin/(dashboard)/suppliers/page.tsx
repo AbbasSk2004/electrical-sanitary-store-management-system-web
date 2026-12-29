@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Alert } from '@/components/ui/feedback';
+import { BilingualField, translationErrors } from '@/components/admin/bilingual-field';
 import { Field } from '@/components/ui/field';
 import { Input, NativeSelect, Textarea } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
@@ -375,31 +376,25 @@ function SupplierDialog({
           onSubmit={(event) => {
             event.preventDefault();
             setError(null);
-            setFieldErrors({});
-            saveMutation.mutate();
+            const errors = translationErrors(t, { name, nameAr }, ['name']);
+            setFieldErrors(errors);
+            if (!Object.keys(errors).length) saveMutation.mutate();
           }}
           className="space-y-4"
           noValidate
         >
           {error ? <Alert tone="error">{error}</Alert> : null}
 
-          <Field label={t("الاسم بالإنجليزية")} htmlFor="supplier-name" required error={fieldErrors.name?.[0]}>
-            <Input
-              id="supplier-name"
-              lang="en"
-              dir="ltr"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              hasError={Boolean(fieldErrors.name)}
-              placeholder={t("مؤسسة بيروت للكهرباء")}
-              autoFocus
-              required
-            />
-          </Field>
-
-          <Field label={t("الاسم بالعربية")} htmlFor="supplier-name-ar" error={fieldErrors.nameAr?.[0]}>
-            <Input id="supplier-name-ar" lang="ar" dir="rtl" value={nameAr} onChange={(event) => setNameAr(event.target.value)} />
-          </Field>
+          <BilingualField
+            id="supplier-name"
+            arId="supplier-name-ar"
+            label={t('الاسم')}
+            en={{ value: name, onChange: setName }}
+            ar={{ value: nameAr, onChange: setNameAr }}
+            error={fieldErrors.name?.[0] ?? fieldErrors.nameAr?.[0]}
+            maxLength={150}
+            autoFocus
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("الهاتف")} htmlFor="supplier-phone" error={fieldErrors.phone?.[0]}>

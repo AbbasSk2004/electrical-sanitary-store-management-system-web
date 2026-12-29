@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 
-import { IMAGE_OPTIMISER_HOSTS } from '@/lib/env';
+import { hostIsOptimisable } from '@/lib/env';
 import { cn } from '@/lib/utils';
 import { useTranslations } from '@/lib/i18n/client';
 
@@ -27,15 +27,6 @@ import { useTranslations } from '@/lib/i18n/client';
  *   • No image → a labelled placeholder. A grey rectangle teaches a customer nothing;
  *     the brand and a subtle glyph at least say "this product has no photo yet".
  */
-
-function hostIsOptimisable(url: string): boolean {
-  try {
-    const { hostname, protocol } = new URL(url);
-    return protocol === 'https:' && IMAGE_OPTIMISER_HOSTS.includes(hostname);
-  } catch {
-    return false;
-  }
-}
 
 export interface ProductImageProps {
   src: string | null | undefined;

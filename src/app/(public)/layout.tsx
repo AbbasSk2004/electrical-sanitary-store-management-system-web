@@ -3,9 +3,11 @@ import * as React from 'react';
 
 import { SiteFooter } from '@/components/public/site-footer';
 import { SiteHeader } from '@/components/public/site-header';
+import { WhatsAppIcon } from '@/components/public/social-icons';
+import { generalEnquiryMessage, whatsappLink } from '@/lib/whatsapp';
 import { SettingsProvider } from '@/components/settings-provider';
 import { settingsApi } from '@/lib/api/public';
-import { getFaviconUrl, getSocialImageUrl } from '@/lib/logo-url';
+import { getSocialImageUrl, getStoreIcons } from '@/lib/logo-url';
 import { getServerTranslations } from '@/lib/i18n/server-locale';
 
 /**
@@ -40,11 +42,6 @@ export async function generateMetadata(): Promise<Metadata> {
     ? `${settings.storeName} — ${settings.tagline}`
     : settings.storeName;
 
-  // Built from the settings already fetched above, so the tab icon costs no extra
-  // request. Each is `undefined` when no logo is set, which leaves the tag out of the
-  // head rather than pointing the browser at an empty URL.
-  const iconUrl = getFaviconUrl(settings.logoUrl);
-  const appleIconUrl = getFaviconUrl(settings.logoUrl, 180);
   const socialImageUrl = getSocialImageUrl(settings.logoUrl);
 
   return {
@@ -55,19 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description:
       settings.description ||
       t("تصفّح كتالوج المنتجات في {0} واطلب عبر واتساب.", [settings.storeName]),
-    // The logo the owner set, in the browser tab and on a saved-to-home-screen icon.
-    // Deliberately not a file under `app/`: a file convention takes this slot from the
-    // metadata field and freezes it at build time, which is the bug this replaces.
-    // With no uploaded logo the tab falls back to the app's own original storefront
-    // mark (`app/icon.svg`).
-    icons: iconUrl
-      ? {
-          icon: [{ url: iconUrl, type: 'image/png', sizes: '64x64' }],
-          apple: appleIconUrl
-            ? [{ url: appleIconUrl, type: 'image/png', sizes: '180x180' }]
-            : undefined,
-        }
-      : undefined,
+    icons: getStoreIcons(settings.logoUrl),
     // The storefront is meant to be found. `/admin` overrides this to `noindex`.
     robots: { index: true, follow: true },
     openGraph: {
@@ -111,6 +96,18 @@ export default async function PublicLayout({ children }: { children: React.React
         </main>
 
         <SiteFooter settings={settings} />
+
+        {settings.whatsappNumber.trim() && (
+          <a
+            href={whatsappLink(settings.whatsappNumber, generalEnquiryMessage(t, settings.storeName))}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t('راسلنا على واتساب')}
+            className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex size-13 items-center justify-center rounded-full bg-whatsapp text-white shadow-lg shadow-emerald-950/25 ring-2 ring-white transition hover:bg-whatsapp-dark focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-800 active:scale-95 motion-safe:hover:-translate-y-0.5 sm:right-[max(1.5rem,env(safe-area-inset-right))] sm:bottom-[max(1.5rem,env(safe-area-inset-bottom))] sm:size-14 print:hidden"
+          >
+            <WhatsAppIcon className="size-8 sm:size-9" />
+          </a>
+        )}
       </div>
     </SettingsProvider>
   );

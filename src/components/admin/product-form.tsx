@@ -8,10 +8,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImagePlus, RefreshCw, Star, Trash2, Upload } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { type Control, useController, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
+import { BilingualField } from '@/components/admin/bilingual-field';
 import { ConfirmDialog, useConfirmAction } from '@/components/admin/confirm-dialog';
 import { PageHeader } from '@/components/admin/screen';
 import { ProductImage as ProductImageThumb } from '@/components/public/product-image';
@@ -27,7 +28,7 @@ import {
 } from '@/components/ui/dialog';
 import { Alert, Skeleton } from '@/components/ui/feedback';
 import { Field, FormErrorSummary } from '@/components/ui/field';
-import { Checkbox, Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Checkbox, Input, NativeSelect } from '@/components/ui/input';
 import { useSettings } from '@/components/settings-provider';
 import { adminApi } from '@/lib/api/admin';
 import { invalidateStock } from '@/lib/api/admin/invalidate';
@@ -41,7 +42,7 @@ import {
 } from '@/lib/image-staging';
 import { useObjectUrl } from '@/lib/use-object-url';
 import { useTranslations } from '@/lib/i18n/client';
-import type { Translator } from '@/lib/i18n';
+import { translations, type Translator } from '@/lib/i18n';
 import type { CategoryOption, ProductDetail, ProductImage } from '@/types/api';
 
 /**
@@ -103,11 +104,12 @@ const integerPattern = /^\d+$/;
  */
 function buildProductFormSchema(t: Translator) {
   return z.object({
-    name: z
-      .string()
-      .trim()
-      .min(1, t('المنتج بحاجة إلى اسم'))
-      .max(200, t('اجعل الاسم أقل من 200 حرف')),
+    name: z.string().trim().max(200, t('اجعل الاسم أقل من 200 حرف')),
+    nameAr: z.string().trim().max(200, t('اجعل الاسم أقل من 200 حرف')),
+    unit: z.string().trim().max(20),
+    unitAr: z.string().trim().max(20),
+    description: z.string().trim().max(4000, t('اجعل الوصف أقل من 4000 حرف')),
+    descriptionAr: z.string().trim().max(4000, t('اجعل الوصف أقل من 4000 حرف')),
 
     categoryId: z.string().min(1, t('اختر تصنيفاً')),
 
@@ -118,13 +120,6 @@ function buildProductFormSchema(t: Translator) {
       .optional(),
 
     brand: z.string().trim().max(100, t('اجعل العلامة التجارية أقل من 100 حرف')).optional(),
-
-    nameAr: z.string().trim().max(200),
-    unitAr: z.string().trim().max(20),
-    descriptionAr: z.string().trim().max(4000),
-    unit: z.string().trim().min(1, t('حدّد وحدة، مثل: قطعة أو متر')).max(20),
-
-    description: z.string().trim().max(4000, t('اجعل الوصف أقل من 4000 حرف')).optional(),
 
     // The cost basis keeps four decimals, matching the column and the server.
     costPrice: z
@@ -143,27 +138,47 @@ function buildProductFormSchema(t: Translator) {
     isActive: z.boolean(),
 
     openingStockQuantity: z.string().trim().regex(integerPattern, t('استخدم عدداً صحيحاً، مثل 50')),
-  });
+  })
+    .refine((v) => v.name || v.nameAr, { path: ['name'], message: t('المنتج بحاجة إلى اسم') })
+    .refine((v) => v.unit || v.unitAr, { path: ['unit'], message: t('أدخل نصاً بالعربية أو الإنجليزية.') })
+    .refine((v) => v.description || v.descriptionAr, {
+      path: ['description'],
+      message: t('أدخل نصاً بالعربية أو الإنجليزية.'),
+    });
 }
 
 type ProductFormSchema = ReturnType<typeof buildProductFormSchema>;
 type ProductFormValues = z.infer<ProductFormSchema>;
 
-/** Unit suggestions are translation keys — rendered through `t(...)`. */
-const UNIT_SUGGESTIONS = [
-  'قطعة',
-  'متر',
-  'لفّة',
-  'علبة',
-  'حزمة',
-  'طقم',
-  'طول',
-  'كغ',
-  'ليتر',
-];
+const UNITS = ['قطعة', 'متر', 'لفّة', 'علبة', 'حزمة', 'طقم', 'طول', 'كغ', 'ليتر'];
+const UNIT_SUGGESTIONS = { ar: UNITS, en: UNITS.map((unit) => translations.en.t(unit)) };
+
+function ProductText({
+  control, name, ...props
+}: {
+  control: Control<ProductFormValues>;
+  name: 'name' | 'unit' | 'description';
+  label: string;
+  maxLength: number;
+  hint?: string;
+  rows?: number;
+}) {
+  const en = useController({ control, name });
+  const ar = useController({ control, name: `${name}Ar` as const, rules: { deps: name } });
+  return (
+    <BilingualField
+      {...props}
+      id={name}
+      en={en.field}
+      ar={ar.field}
+      error={en.fieldState.error?.message ?? ar.fieldState.error?.message}
+      suggestions={name === 'unit' ? UNIT_SUGGESTIONS : undefined}
+    />
+  );
+}
 
 export function ProductForm({ product }: { product?: ProductDetail }) {
-  const { t } = useTranslations();
+  const { t, locale } = useTranslations();
   const isEditing = Boolean(product);
   // A background refresh must not replace the cost the user actually saw.
   const [originalCost] = React.useState(product?.costPrice);
@@ -195,7 +210,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
       categoryId: product?.category?.id ?? '',
       sku: product?.sku ?? '',
       brand: product?.brand ?? '',
-      unit: product?.unitEn ?? 'piece',
+      unit: product?.unitEn ?? '',
       description: product?.descriptionEn ?? '',
       costPrice: product?.costPrice ?? '',
       sellingPrice: product?.sellingPrice ?? '',
@@ -225,7 +240,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
         sku: values.sku || undefined,
         brand: values.brand || undefined,
         unit: values.unit,
-        description: values.description || undefined,
+        description: values.description,
         costPrice: values.costPrice,
         sellingPrice: values.sellingPrice,
         minimumStock: Number(values.minimumStock),
@@ -245,7 +260,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
         sku: values.sku || undefined,
         brand: values.brand || undefined,
         unit: values.unit,
-        description: values.description || undefined,
+        description: values.description,
         ...(values.costPrice === originalCost ? {} : {
           costPrice: values.costPrice,
           expectedCostPrice: originalCost,
@@ -363,10 +378,11 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
     router.push(`/admin/products/${created.id}`);
   }
 
-  const [openingStock, costPrice, sellingPrice, unit] = useWatch({
+  const [openingStock, costPrice, sellingPrice, unitEn, unitAr] = useWatch({
     control: form.control,
-    name: ['openingStockQuantity', 'costPrice', 'sellingPrice', 'unit'],
+    name: ['openingStockQuantity', 'costPrice', 'sellingPrice', 'unit', 'unitAr'],
   });
+  const unit = locale === 'ar' ? unitAr.trim() || unitEn : unitEn.trim() || unitAr;
 
   // A live margin hint: the owner is pricing this while they look at it, and the
   // computation is a display convenience only — the server never uses it.
@@ -420,14 +436,7 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
               <CardTitle>{t('الأساسيات')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <Field label={t('اسم المنتج بالإنجليزية')} htmlFor="name" error={errors.name?.message} required>
-                <Input
-                  id="name" dir="ltr" lang="en"
-                  hasError={Boolean(errors.name)}
-                  placeholder={t('مثال: قاطع شنايدر أحادي القطب 16 أمبير')}
-                  {...register('name')}
-                />
-              </Field>
+              <ProductText control={form.control} name="name" label={t('اسم المنتج')} maxLength={200} />
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field
@@ -470,62 +479,30 @@ export function ProductForm({ product }: { product?: ProductDetail }) {
                 </Field>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={t('العلامة التجارية')} htmlFor="brand" error={errors.brand?.message}>
-                  <Input
-                    id="brand"
-                    hasError={Boolean(errors.brand)}
-                    placeholder="Schneider"
-                    {...register('brand')}
-                  />
-                </Field>
-
-                <Field
-                  label={t('وحدة البيع بالإنجليزية')}
-                  htmlFor="unit"
-                  error={errors.unit?.message}
-                  required
-                  hint={t('الوحدة التي يراها الزبون، مثل قطعة أو متر.')}
-                >
-                  <Input
-                    id="unit" dir="ltr" lang="en"
-                    list="unit-suggestions"
-                    hasError={Boolean(errors.unit)}
-                    {...register('unit')}
-                  />
-                  <datalist id="unit-suggestions">
-                    {UNIT_SUGGESTIONS.map((unit) => (
-                      <option key={unit} value={t(unit)} />
-                    ))}
-                  </datalist>
-                </Field>
-              </div>
-
-              <Field
-                label={t('الوصف بالإنجليزية')}
-                htmlFor="description"
-                error={errors.description?.message}
-                hint={t('المواصفات التي يسأل عنها الزبائن: المقاس، القدرة، المعيار.')}
-              >
-                <Textarea
-                  id="description" dir="ltr" lang="en"
-                  rows={5}
-                  hasError={Boolean(errors.description)}
-                  placeholder={t('قاطع أحادي القطب، 16 أمبير، قدرة قطع 6 كيلو أمبير.')}
-                  {...register('description')}
+              <Field label={t('العلامة التجارية')} htmlFor="brand" error={errors.brand?.message}>
+                <Input
+                  id="brand"
+                  hasError={Boolean(errors.brand)}
+                  placeholder="Schneider"
+                  {...register('brand')}
                 />
               </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={t('الاسم بالعربية')} htmlFor="nameAr" error={errors.nameAr?.message}>
-                  <Input id="nameAr" dir="rtl" lang="ar" maxLength={200} {...register('nameAr')} />
-                </Field>
-                <Field label={t('الوحدة بالعربية')} htmlFor="unitAr" error={errors.unitAr?.message}>
-                  <Input id="unitAr" dir="rtl" lang="ar" maxLength={20} {...register('unitAr')} />
-                </Field>
-              </div>
-              <Field label={t('الوصف بالعربية')} htmlFor="descriptionAr" error={errors.descriptionAr?.message}>
-                <Textarea id="descriptionAr" lang="ar" dir="rtl" maxLength={4000} rows={3} {...register('descriptionAr')} />
-              </Field>
+
+              <ProductText
+                control={form.control}
+                name="unit"
+                label={t('وحدة البيع')}
+                maxLength={20}
+                hint={t('الوحدة التي يراها الزبون، مثل قطعة أو متر.')}
+              />
+              <ProductText
+                control={form.control}
+                name="description"
+                label={t('الوصف')}
+                rows={4}
+                maxLength={4000}
+                hint={t('المواصفات التي يسأل عنها الزبائن: المقاس، القدرة، المعيار.')}
+              />
             </CardContent>
           </Card>
 

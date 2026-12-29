@@ -64,7 +64,7 @@ export function productEnquiryMessage(t: Translator, input: ProductEnquiryInput)
   return lines.join('\n');
 }
 
-/** A general enquiry, for the contact page and the header. */
+/** A general enquiry for the storefront contact links. */
 export function generalEnquiryMessage(t: Translator, storeName: string): string {
   return t('مرحباً {0}، أود الاستفسار عن منتج.', [storeName]);
 }

@@ -50,3 +50,4 @@ docker-compose*.yaml
 # Scripts may generate output or temporary files; exclude them.
 scripts/output/
 scripts/tmp/
+public/translation/

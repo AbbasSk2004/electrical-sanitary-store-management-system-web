@@ -33,8 +33,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Alert } from '@/components/ui/feedback';
+import { BilingualField, translationErrors } from '@/components/admin/bilingual-field';
 import { Field } from '@/components/ui/field';
-import { Input, NativeSelect, Textarea } from '@/components/ui/input';
+import { Input, NativeSelect } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import {
   Table,
@@ -330,7 +331,6 @@ function CategoryDialog({
   const [name, setName] = React.useState(category?.nameEn ?? '');
   const [descriptionAr, setDescriptionAr] = React.useState(category?.descriptionAr ?? '');
   const [description, setDescription] = React.useState(category?.descriptionEn ?? '');
-  const [imageUrl, setImageUrl] = React.useState(category?.imageUrl ?? '');
   const [sortOrder, setSortOrder] = React.useState(String(category?.sortOrder ?? 0));
   const [isActive, setIsActive] = React.useState(category?.isActive ?? true);
   const [error, setError] = React.useState<string | null>(null);
@@ -342,8 +342,7 @@ function CategoryDialog({
         nameAr: nameAr.trim(),
         name: name.trim(),
         descriptionAr: descriptionAr.trim(),
-        description: description.trim() || undefined,
-        imageUrl: imageUrl.trim() || undefined,
+        description: description.trim(),
         sortOrder: Number(sortOrder) || 0,
         isActive,
       };
@@ -377,70 +376,36 @@ function CategoryDialog({
           onSubmit={(event) => {
             event.preventDefault();
             setError(null);
-            setFieldErrors({});
-            saveMutation.mutate();
+            const errors = translationErrors(t, { name, nameAr, description, descriptionAr }, ['name', 'description']);
+            setFieldErrors(errors);
+            if (!Object.keys(errors).length) saveMutation.mutate();
           }}
           className="space-y-4"
           noValidate
         >
           {error ? <Alert tone="error">{error}</Alert> : null}
 
-          <Field
-            label={t("الاسم بالإنجليزية")}
-            htmlFor="category-name"
-            required
-            error={fieldErrors.name?.[0]}
-            hint={t("كما يراه الزبائن، مثل: قواطع كهربائية.")}
-          >
-            <Input
-              id="category-name"
-              lang="en"
-              dir="ltr"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              hasError={Boolean(fieldErrors.name)}
-              autoFocus
-              required
-            />
-          </Field>
+          <BilingualField
+            id="category-name"
+            arId="category-name-ar"
+            label={t('الاسم')}
+            en={{ value: name, onChange: setName }}
+            ar={{ value: nameAr, onChange: setNameAr }}
+            error={fieldErrors.name?.[0] ?? fieldErrors.nameAr?.[0]}
+            maxLength={100}
+            autoFocus
+          />
 
-          <Field label={t("الاسم بالعربية")} htmlFor="category-name-ar" error={fieldErrors.nameAr?.[0]}>
-            <Input id="category-name-ar" lang="ar" dir="rtl" value={nameAr} onChange={(event) => setNameAr(event.target.value)} />
-          </Field>
-
-          <Field
-            label={t("الوصف بالإنجليزية")}
-            htmlFor="category-description"
-            error={fieldErrors.description?.[0]}
-          >
-            <Textarea
-              id="category-description"
-              lang="en"
-              dir="ltr"
-              rows={3}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder={t("ما الذي ينتمي إلى هذا التصنيف.")}
-            />
-          </Field>
-
-          <Field label={t("الوصف بالعربية")} htmlFor="category-description-ar" error={fieldErrors.descriptionAr?.[0]}>
-            <Textarea id="category-description-ar" lang="ar" dir="rtl" rows={3} value={descriptionAr} onChange={(event) => setDescriptionAr(event.target.value)} />
-          </Field>
-
-          <Field
-            label={t("رابط الصورة")}
-            htmlFor="category-image"
-            error={fieldErrors.imageUrl?.[0]}
-            hint={t("اختياري. الصق رابطاً، أو ارفع صورة ضمن منتج وانسخ عنوانها.")}
-          >
-            <Input
-              id="category-image"
-              value={imageUrl}
-              onChange={(event) => setImageUrl(event.target.value)}
-              placeholder="https://…"
-            />
-          </Field>
+          <BilingualField
+            id="category-description"
+            arId="category-description-ar"
+            label={t('الوصف')}
+            en={{ value: description, onChange: setDescription }}
+            ar={{ value: descriptionAr, onChange: setDescriptionAr }}
+            error={fieldErrors.description?.[0] ?? fieldErrors.descriptionAr?.[0]}
+            maxLength={2000}
+            rows={3}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field

@@ -1,19 +1,21 @@
 'use client';
 
 import Image from 'next/image';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ImagePlus, Save, Trash2, Upload } from 'lucide-react';
 import Link from 'next/link';
 import * as React from 'react';
 import { toast } from 'sonner';
 
+import { BilingualField, translationErrors } from '@/components/admin/bilingual-field';
+import { ADMIN_SETTINGS_QUERY_KEY, useAdminSettings } from '@/components/admin/admin-settings-provider';
 import { LoadingBlock, PageHeader, QueryError } from '@/components/admin/screen';
 import { useSettings } from '@/components/settings-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert } from '@/components/ui/feedback';
 import { Field, FieldGroup } from '@/components/ui/field';
-import { Input, Textarea } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { adminApi } from '@/lib/api/admin';
 import { ApiError } from '@/lib/api/api';
 import { uploadAndAttach } from '@/lib/image-staging';
@@ -36,11 +38,7 @@ import { useTranslations } from '@/lib/i18n/client';
  * opens nothing. A broken link is the worst failure mode here, because the customer
  * believes they contacted the shop.
  *
- * ## Empty means "clear"
- *
- * Every field here can be emptied, and an empty value removes it from the storefront
- * rather than filling it with a placeholder. That is why these fields deliberately do not
- * use the `trimOrUndefined` transform the other DTOs use.
+ * Clearing one language keeps the other. Each pair needs at least one value.
  *
  * ## The logo is uploaded on save, and the one it replaces is deleted
  *
@@ -54,10 +52,7 @@ export default function SettingsPage() {
   const { t } = useTranslations();
   const queryClient = useQueryClient();
 
-  const settingsQuery = useQuery({
-    queryKey: ['admin', 'settings'],
-    queryFn: adminApi.settings.get,
-  });
+  const settingsQuery = useAdminSettings();
 
   if (settingsQuery.isPending) {
     return (
@@ -88,7 +83,7 @@ export default function SettingsPage() {
       onSaved={(saved) => {
         // The response *is* the new state, so it goes straight into the cache. A
         // follow-up refetch would only re-download what we were just handed.
-        queryClient.setQueryData(['admin', 'settings'], saved);
+        queryClient.setQueryData(ADMIN_SETTINGS_QUERY_KEY, saved);
       }}
     />
   );
@@ -128,22 +123,15 @@ function baselineFrom(initial: AdminStoreSettings) {
 }
 
 type SettingsValues = ReturnType<typeof baselineFrom>;
+const BILINGUAL_FIELDS = ['storeName', 'tagline', 'description', 'address', 'openingHours'] as const;
 
 /** Settings stored as written. An empty string here means "clear", not "absent". */
 const TEXT_FIELDS = [
-  'storeName',
-  'storeNameAr',
-  'tagline',
-  'taglineAr',
-  'description',
-  'descriptionAr',
+  ...BILINGUAL_FIELDS,
+  ...BILINGUAL_FIELDS.map((key) => `${key}Ar` as const),
   'whatsappNumber',
   'phone',
   'email',
-  'address',
-  'addressAr',
-  'openingHours',
-  'openingHoursAr',
   'currencyCode',
   'currencySymbol',
   'socialFacebook',
@@ -214,6 +202,16 @@ function SettingsForm({
     setValues((current) => ({ ...current, [key]: value }));
   }
 
+  function textPair(key: (typeof BILINGUAL_FIELDS)[number]) {
+    const arabic = `${key}Ar` as const;
+    return {
+      id: key,
+      en: { value: values[key], onChange: (value: string) => set(key, value) },
+      ar: { value: values[arabic], onChange: (value: string) => set(arabic, value) },
+      error: fieldErrors[key]?.[0] ?? fieldErrors[arabic]?.[0],
+    };
+  }
+
   /**
    * A hand-typed logo URL replaces whatever was there.
    *
@@ -279,7 +277,13 @@ function SettingsForm({
           return;
         }
         setError(null);
-        setFieldErrors({});
+        const errors = translationErrors(t, values, BILINGUAL_FIELDS);
+        setFieldErrors(errors);
+        const [invalid] = Object.keys(errors);
+        if (invalid) {
+          document.getElementById(invalid)?.focus();
+          return;
+        }
         mutation.mutate();
       }}
       noValidate
@@ -316,53 +320,32 @@ function SettingsForm({
             <CardTitle>{t("واجهة المتجر")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Field
-              label={t("اسم المتجر")}
-              htmlFor="storeName"
-              required
-              error={fieldErrors.storeName?.[0]}
-              hint={t("يظهر في الترويسة والتذييل وعناوين الصفحات.")}
-            >
-              <Input
-                id="storeName"
-                value={values.storeName}
-                onChange={(event) => set('storeName', event.target.value)}
-                hasError={Boolean(fieldErrors.storeName)}
-              />
-            </Field>
-
-            <Field
-              label={t("الشعار المختصر")}
-              htmlFor="tagline"
-              error={fieldErrors.tagline?.[0]}
-              hint={t("سطر واحد تحت اسم المتجر، مثل: ما توفّره.")}
-            >
-              <Input
-                id="tagline"
-                value={values.tagline}
-                onChange={(event) => set('tagline', event.target.value)}
-              />
-            </Field>
-
-            <Field
-              label={t("الوصف")}
-              htmlFor="description"
-              error={fieldErrors.description?.[0]}
-              hint={t("يُستخدم في الصفحة الرئيسية وكوصف الموقع في نتائج البحث.")}
-            >
-              <Textarea
-                id="description"
-                rows={3}
-                value={values.description}
-                onChange={(event) => set('description', event.target.value)}
-              />
-            </Field>
+            <p className="text-sm text-slate-600">
+              {t('عند إدخال لغة واحدة، يظهر النص نفسه في اللغتين.')}
+            </p>
+            <BilingualField
+              {...textPair('storeName')}
+              label={t('اسم المتجر')}
+              maxLength={120}
+            />
+            <BilingualField
+              {...textPair('tagline')}
+              label={t('الشعار المختصر')}
+              maxLength={160}
+            />
+            <BilingualField
+              {...textPair('description')}
+              label={t('الوصف')}
+              maxLength={2000}
+              rows={3}
+              hint={t('يُستخدم في الصفحة الرئيسية وكوصف الموقع في نتائج البحث.')}
+            />
 
             <Field
               label={t("شعار المتجر")}
               htmlFor="logoUrl"
               error={fieldErrors.logoUrl?.[0]}
-              hint={t("ارفع صورة، أو الصق رابط صورة مستضافة. اتركه فارغاً لعرض الحرف الأول.")}
+              hint={t("ارفع صورة أو الصق رابطها. يظهر رمز المتجر الافتراضي فقط عند عدم تحديد شعار.")}
             >
               <div className="space-y-2">
                 <input
@@ -374,7 +357,6 @@ function SettingsForm({
                     const file = event.target.files?.[0] ?? null;
                     if (file) {
                       setLogoFile(file);
-                      setValues((current) => ({ ...current, logoUrl: '' }));
                     }
                     // Reset so choosing the same file twice still fires a change event.
                     event.target.value = '';
@@ -425,105 +407,12 @@ function SettingsForm({
 
                 <Input
                   id="logoUrl"
-                  value={values.logoUrl}
+                  value={logoFile ? '' : values.logoUrl}
                   onChange={(event) => setLogoUrl(event.target.value)}
                   placeholder="https://…"
                   prefix={<ImagePlus className="h-4 w-4" />}
                 />
               </div>
-            </Field>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("العربية (اختياري)")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-xs leading-relaxed text-slate-500">
-              {t("تظهر هذه الحقول للزوار عند اختيار اللغة العربية. اترك الحقل فارغاً لاستخدام النص الإنجليزي.")}
-            </p>
-
-            <Field
-              label={t("اسم المتجر (بالعربية)")}
-              htmlFor="storeNameAr"
-              error={fieldErrors.storeNameAr?.[0]}
-              hint={t("يظهر في الترويسة والتذييل وعناوين الصفحات.")}
-            >
-              <Input
-                id="storeNameAr"
-                dir="rtl"
-                lang="ar"
-                value={values.storeNameAr}
-                onChange={(event) => set('storeNameAr', event.target.value)}
-                hasError={Boolean(fieldErrors.storeNameAr)}
-              />
-            </Field>
-
-            <Field
-              label={t("الشعار المختصر (بالعربية)")}
-              htmlFor="taglineAr"
-              error={fieldErrors.taglineAr?.[0]}
-              hint={t("سطر واحد تحت اسم المتجر، مثل: ما توفّره.")}
-            >
-              <Input
-                id="taglineAr"
-                dir="rtl"
-                lang="ar"
-                value={values.taglineAr}
-                onChange={(event) => set('taglineAr', event.target.value)}
-                hasError={Boolean(fieldErrors.taglineAr)}
-              />
-            </Field>
-
-            <Field
-              label={t("الوصف (بالعربية)")}
-              htmlFor="descriptionAr"
-              error={fieldErrors.descriptionAr?.[0]}
-              hint={t("يُستخدم في الصفحة الرئيسية وكوصف الموقع في نتائج البحث.")}
-            >
-              <Textarea
-                id="descriptionAr"
-                rows={3}
-                dir="rtl"
-                lang="ar"
-                value={values.descriptionAr}
-                onChange={(event) => set('descriptionAr', event.target.value)}
-                hasError={Boolean(fieldErrors.descriptionAr)}
-              />
-            </Field>
-
-            <Field
-              label={t("العنوان (بالعربية)")}
-              htmlFor="addressAr"
-              error={fieldErrors.addressAr?.[0]}
-            >
-              <Input
-                id="addressAr"
-                dir="rtl"
-                lang="ar"
-                value={values.addressAr}
-                onChange={(event) => set('addressAr', event.target.value)}
-                hasError={Boolean(fieldErrors.addressAr)}
-                placeholder={t("شارع الاختبار، الأشرفية، بيروت")}
-              />
-            </Field>
-
-            <Field
-              label={t("ساعات العمل (بالعربية)")}
-              htmlFor="openingHoursAr"
-              error={fieldErrors.openingHoursAr?.[0]}
-              hint={t("تُعرض كما هي في الصفحة الرئيسية والتذييل وصفحة التواصل.")}
-            >
-              <Input
-                id="openingHoursAr"
-                dir="rtl"
-                lang="ar"
-                value={values.openingHoursAr}
-                onChange={(event) => set('openingHoursAr', event.target.value)}
-                hasError={Boolean(fieldErrors.openingHoursAr)}
-                placeholder={t("مفتوح كل يوم، 8:00 – 16:00")}
-              />
             </Field>
           </CardContent>
         </Card>
@@ -579,28 +468,17 @@ function SettingsForm({
               />
             </Field>
 
-            <Field label={t("العنوان")} htmlFor="address" error={fieldErrors.address?.[0]}>
-              <Input
-                id="address"
-                value={values.address}
-                onChange={(event) => set('address', event.target.value)}
-                placeholder={t("الطريق الرئيسي، جل الديب، المتن")}
-              />
-            </Field>
-
-            <Field
-              label={t("ساعات العمل")}
-              htmlFor="openingHours"
-              error={fieldErrors.openingHours?.[0]}
-              hint={t("تُعرض كما هي في الصفحة الرئيسية والتذييل وصفحة التواصل.")}
-            >
-              <Input
-                id="openingHours"
-                value={values.openingHours}
-                onChange={(event) => set('openingHours', event.target.value)}
-                placeholder={t("مفتوح كل يوم، 8:00 – 16:00")}
-              />
-            </Field>
+            <BilingualField
+              {...textPair('address')}
+              label={t('العنوان')}
+              maxLength={300}
+            />
+            <BilingualField
+              {...textPair('openingHours')}
+              label={t('ساعات العمل')}
+              maxLength={200}
+              hint={t('تُعرض كما هي في الصفحة الرئيسية والتذييل وصفحة التواصل.')}
+            />
           </CardContent>
         </Card>
 

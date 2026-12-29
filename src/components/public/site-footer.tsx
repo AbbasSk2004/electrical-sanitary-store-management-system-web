@@ -25,7 +25,7 @@ export async function SiteFooter({ settings }: { settings: PublicStoreSettings }
 
   return (
     <footer className="mt-16 border-t border-slate-200 bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 pt-12 pb-24 sm:px-6 lg:px-8 2xl:pb-12">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
             <h2 className="text-sm font-semibold text-slate-900">{settings.storeName}</h2>

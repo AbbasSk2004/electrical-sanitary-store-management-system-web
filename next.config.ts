@@ -12,6 +12,8 @@ const nextConfig: NextConfig = {
   // Surfaces double-render bugs and deprecated APIs during development rather than in
   // production.
   reactStrictMode: true,
+  // Keep the local development badge clear of the mobile editor controls.
+  devIndicators: false,
 
   // The `X-Powered-By` header advertises the framework for no benefit.
   poweredByHeader: false,

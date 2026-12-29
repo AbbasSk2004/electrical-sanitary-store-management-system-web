@@ -33,6 +33,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Alert, Skeleton } from '@/components/ui/feedback';
+import { BilingualField, translationErrors } from '@/components/admin/bilingual-field';
 import { Field } from '@/components/ui/field';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
@@ -420,8 +421,9 @@ function ExpenseDialog({
               setFieldErrors({ amount: [t('أدخل مبلغاً موجباً بخانتين عشريتين كحد أقصى.')] });
               return;
             }
-            setFieldErrors({});
-            mutation.mutate();
+            const errors = translationErrors(t, { description, descriptionAr }, ['description'], 2);
+            setFieldErrors(errors);
+            if (!Object.keys(errors).length) mutation.mutate();
           }}
           className="space-y-4"
           noValidate
@@ -447,26 +449,15 @@ function ExpenseDialog({
             />
           </Field>
 
-          <Field
-            label={t("الوصف بالإنجليزية")}
-            htmlFor="expense-description"
-            required
-            error={fieldErrors.description?.[0]}
-          >
-            <Input
-              id="expense-description"
-              lang="en"
-              dir="ltr"
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              hasError={Boolean(fieldErrors.description)}
-              placeholder={t("إيجار المتجر — الشهر الحالي")}
-            />
-          </Field>
-
-          <Field label={t("الوصف بالعربية")} htmlFor="expense-description-ar" error={fieldErrors.descriptionAr?.[0]}>
-            <Input id="expense-description-ar" lang="ar" dir="rtl" value={descriptionAr} onChange={(event) => setDescriptionAr(event.target.value)} />
-          </Field>
+          <BilingualField
+            id="expense-description"
+            arId="expense-description-ar"
+            label={t('الوصف')}
+            en={{ value: description, onChange: setDescription }}
+            ar={{ value: descriptionAr, onChange: setDescriptionAr }}
+            error={fieldErrors.description?.[0] ?? fieldErrors.descriptionAr?.[0]}
+            maxLength={300}
+          />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
@@ -527,6 +518,7 @@ function ExpenseCategoriesDialog({
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [name, setName] = React.useState('');
   const [nameAr, setNameAr] = React.useState('');
+  const nameError = translationErrors(t, { name, nameAr }, ['name'], 2).name?.[0];
   const [error, setError] = React.useState<string | null>(null);
 
   function clearForm() {
@@ -586,39 +578,26 @@ function ExpenseCategoriesDialog({
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
-              if (name.trim().length >= 2 && !saveMutation.isPending) saveMutation.mutate();
+              if (!nameError && !saveMutation.isPending) saveMutation.mutate();
             }}
           >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={t("الاسم بالإنجليزية")} htmlFor="expense-category-name" required>
-                <Input
-                  id="expense-category-name"
-                  lang="en"
-                  dir="ltr"
-                  required
-                  maxLength={100}
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </Field>
-              <Field label={t("الاسم بالعربية")} htmlFor="expense-category-name-ar">
-                <Input
-                  id="expense-category-name-ar"
-                  lang="ar"
-                  dir="rtl"
-                  maxLength={100}
-                  value={nameAr}
-                  onChange={(event) => setNameAr(event.target.value)}
-                />
-              </Field>
-            </div>
+            <BilingualField
+              key={editingId ?? 'new'}
+              id="expense-category-name"
+              arId="expense-category-name-ar"
+              label={t('الاسم')}
+              en={{ value: name, onChange: setName }}
+              ar={{ value: nameAr, onChange: setNameAr }}
+              maxLength={100}
+              error={name || nameAr ? nameError : undefined}
+            />
             <div className="flex justify-end gap-2">
               {editingId && (
                 <Button type="button" variant="secondary" disabled={saveMutation.isPending} onClick={clearForm}>
                   {t("إلغاء")}
                 </Button>
               )}
-              <Button type="submit" disabled={name.trim().length < 2} isLoading={saveMutation.isPending}>
+              <Button type="submit" disabled={Boolean(nameError)} isLoading={saveMutation.isPending}>
                 {editingId ? t("حفظ التعديلات") : t("إضافة")}
               </Button>
             </div>

@@ -2,7 +2,6 @@ import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { ProductImage } from '@/components/public/product-image';
 import { EmptyState } from '@/components/ui/feedback';
 import { categoriesApi, settingsApi } from '@/lib/api/public';
 import { getServerTranslations } from '@/lib/i18n/server-locale';
@@ -11,8 +10,7 @@ import { getServerTranslations } from '@/lib/i18n/server-locale';
  * The category index.
  *
  * A plain, scannable list of sections with their product counts, so a customer who
- * does not know the exact name of a part can still find the right shelf. Images are
- * used when the owner has set one, and are decorative — the name carries the meaning.
+ * does not know the exact name of a part can still find the right shelf.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslations();
@@ -51,17 +49,6 @@ export default async function CategoriesPage() {
               href={`/categories/${category.slug}`}
               className="group flex items-center gap-4 rounded-[var(--radius-card)] border border-slate-200 bg-white p-4 shadow-[var(--shadow-card)] transition-shadow hover:shadow-[var(--shadow-raised)]"
             >
-              {category.imageUrl ? (
-                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200">
-                  <ProductImage
-                    src={category.imageUrl}
-                    alt=""
-                    sizes="64px"
-                    fit="contain"
-                  />
-                </div>
-              ) : null}
-
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-semibold text-slate-900 group-hover:text-brand-700">
                   {category.name}

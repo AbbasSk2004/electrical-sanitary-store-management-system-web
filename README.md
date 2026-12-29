@@ -26,6 +26,8 @@ The store confirms the order with the customer. Recording the sale in the manage
 
 Configure the destination in **Settings** using the international number with country code and digits only. The storefront also supports telephone enquiries.
 
+Public pages show a WhatsApp icon at the bottom right in both languages when a number is configured. It starts a general enquiry. Telephone links remain on the contact page and in the footer. The navigation bar contains neither action.
+
 ### English and Arabic
 
 | Preference | Interface | Direction |
@@ -36,7 +38,17 @@ Configure the destination in **Settings** using the international number with co
 
 The [locale resolver](src/lib/i18n/locale.ts) ranks browser preferences by quality weight. The language switch on the storefront, sign-in page, and admin navigation saves the selection in a one-year `store_locale` cookie. Clearing the preference restores browser detection.
 
-The root layout sets `lang` and `dir` for each request. Server Components and the client context use the same locale. The API receives it through `Accept-Language`. Catalogue editors preserve English and Arabic values independently, and Arabic views use the base text when a translation is empty.
+The root layout sets `lang` and `dir` for each request. Server Components and the client context use the same locale. The API receives it through `Accept-Language`. Each bilingual field accepts Arabic, English, or both. When one language is missing, both views display the supplied text. The editor keeps the missing input empty.
+
+**Translate** appears beside a populated field. It fills the other input, with a preview before replacing existing text. Editing either input cancels the pending result. Review the translation before saving, especially names, measurements and model numbers.
+
+Translation runs in a browser worker using [Bergamot](https://github.com/browsermt/bergamot-translator) and the [Firefox Translations models](https://github.com/mozilla/firefox-translations-models) (MPL-2.0). Only the admin's browser loads these files on demand from the store. Text stays on the device. First use loads about 5 MB of WebAssembly and 36 MB of model data per language direction.
+
+Both `npm run dev` and `npm run build` run the [preparation script](scripts/prepare-translator.mjs) first. Use `npm run build` as the deployment build command. A clean build needs access to `firefox-settings-attachments.cdn.mozilla.net` to download about 73 MB of language packs. The script checks every file against its pinned SHA-256 hash before serving it. A stalled transfer retries once after 90 seconds without data.
+
+GitHub Actions and Vercel reuse verified model files from `.next/cache/translation`. Local builds reuse the files in `public/translation`. Git ignores both directories. Include `public/translation` when packaging a built site.
+
+The configured logo supplies the public header, login screen, admin navigation and browser icons. Removing it restores the default mark. Categories display text and product counts. Product images have their own editor.
 
 The [translation dictionary](src/lib/i18n/dictionary.ts) covers navigation, validation, and notifications. [Plural forms](src/lib/i18n/counts.ts) use `Intl.PluralRules`. Logical CSS properties support both reading directions, while numeric fields retain Latin digits.
 
@@ -156,10 +168,8 @@ The [unit tests](tests) cover decimal entry, cumulative credits, language prefer
 
 ### Browser tests
 
-The [Chromium suite](tests/browser-smoke.mjs) exercises public and authenticated routes in both languages, mobile navigation, simultaneous language requests, date filters, decimal entry, retries after a lost response, and partial returns.
+The [Chromium suite](tests/browser-smoke.mjs) exercises public and authenticated routes in both languages, mobile navigation, simultaneous language requests, date filters, decimal entry, retries after a lost response, and partial returns. On product pages it checks the WhatsApp link, product name, localized price label, and product URL without opening a chat or changing store settings.
 
 1. Use a dedicated loopback PostgreSQL 18.7 database ending in `_test`. Apply the backend migrations and seed synthetic data. Verify the running API points to that database. The suite creates transactions.
 2. Start both applications on loopback origins. Set `STORE_TEST_SITE`, `STORE_TEST_DATABASE`, `BACKEND_URL`, `STORE_TEST_LOGIN`, and `STORE_TEST_PASSWORD` for the test process. Use a synthetic administrator and allow enough sign-ins for the test contexts.
-3. Install a compatible Chromium executable, set `STORE_TEST_CHROMIUM` if needed, and run `npm run test:browser`.
-
-The separate WhatsApp verification scripts modify and clear store settings. Run them exclusively on disposable local fixtures.
+3. Install a compatible Chromium executable, set `STORE_TEST_CHROMIUM` if needed, and run `npm run test:browser`. Browser requests to third-party sites are blocked during these tests.

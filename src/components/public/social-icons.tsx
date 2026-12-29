@@ -1,13 +1,17 @@
 import { cn } from '@/lib/utils';
 
-/**
- * Social brand marks.
- *
- * lucide-react v1 removed brand logos (they were never really icon-set material and
- * carried trademark questions), so these two are inlined. They are four lines of SVG
- * each — smaller than adding an icon dependency for two glyphs, and `currentColor`
- * means they inherit the link's colour like every other icon on the page.
- */
+/** Inline social icons inherit the colour of their links. */
+export function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path
+        fillRule="evenodd"
+        d="M12.04 1a10.94 10.94 0 0 0-9.47 16.42L1 23l5.73-1.5A10.96 10.96 0 1 0 12.04 1Zm0 1.98a8.98 8.98 0 1 1-4.59 16.7l-.35-.2-3.26.85.88-3.17-.23-.36a8.98 8.98 0 0 1 7.55-13.82Z"
+      />
+      <path d="M8.12 6.97c.2-.21.44-.3.72-.3h.54c.23 0 .37.05.51.39l1.02 2.42c.09.23.04.44-.1.64l-.78 1c-.15.18-.18.32-.04.54a8.14 8.14 0 0 0 3.65 3.16c.22.11.39.1.55-.1l1.06-1.3c.15-.2.33-.23.57-.14l2.42 1.15c.28.14.36.22.36.42 0 .76-.27 1.52-.71 1.93-.56.53-1.5.94-2.32.88-1.02-.07-2.04-.45-3.22-1-1.76-.82-3.42-2.46-4.6-4.08-.71-.98-1.22-1.98-1.22-3.07 0-.96.41-1.82 1.09-2.54Z" />
+    </svg>
+  );
+}
 
 export function FacebookIcon({ className }: { className?: string }) {
   return (

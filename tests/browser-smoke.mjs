@@ -96,7 +96,8 @@ async function switchTo(page, language) {
 
 async function signIn(page, lang) {
   await open(page, '/admin/login', lang);
-  assert.match(await page.locator('body').innerText(), /Store Management System/);
+  const settings = await page.request.get('/api/public/settings', { headers: { 'Accept-Language': lang } });
+  assert.equal(await page.locator('h1').innerText(), (await settings.json()).data.storeName);
   await page.locator('#username').fill(process.env.STORE_TEST_LOGIN);
   await page.locator('#password').fill(process.env.STORE_TEST_PASSWORD);
   const login = page.waitForResponse((r) => r.url().endsWith('/auth/login') && r.request().method() === 'POST');
@@ -105,6 +106,24 @@ async function signIn(page, lang) {
   await page.waitForURL(origin + '/admin');
   await expectLanguage(page, lang);
   await page.locator('h1').first().waitFor();
+  assert.equal(await page.locator('a.fixed[href^="https://wa.me/"]').count(), 0);
+}
+
+async function checkFloatingWhatsApp(page, lang) {
+  const link = page.locator('a.fixed[href^="https://wa.me/"]');
+  const header = page.locator('header').first();
+  assert.equal(await header.locator('a[href^="tel:"], a[href^="https://wa.me/"]').count(), 0);
+  assert.equal(await link.textContent(), '');
+  assert.equal(await link.locator('svg').count(), 1);
+  assert.equal(await link.getAttribute('aria-label'), lang === 'ar' ? 'راسلنا على واتساب' : 'Message us on WhatsApp');
+  const { width, height } = page.viewportSize();
+  const box = await link.boundingBox();
+  const inset = width < 640 ? 16 : 24;
+  assert.equal(width - box.x - box.width, inset);
+  assert.equal(height - box.y - box.height, inset);
+  await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  assert.deepEqual(await link.boundingBox(), box);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
 }
 
 test('parallel requests render the preferred language without sharing translations', async () => {
@@ -121,7 +140,11 @@ test('phone Arabic, manual English, navigation, refresh and login switch', async
   const page = await visit(t, 'ar-LB', true);
   await open(page, '/categories', 'ar');
   assert.equal(await page.locator('h1').innerText(), 'التصنيفات');
+  await page.locator('button[aria-controls="public-mobile-menu"]').click();
+  await page.locator('#public-mobile-menu').waitFor();
+  await checkFloatingWhatsApp(page, 'ar');
   await switchTo(page, 'en');
+  await checkFloatingWhatsApp(page, 'en');
   assert.equal(await page.locator('h1').innerText(), 'Categories');
   await open(page, '/products', 'en');
   await finishNavigation(page);
@@ -145,10 +168,23 @@ for (const lang of ['en', 'ar']) {
     const page = await visit(t, lang === 'en' ? 'en-GB' : 'ar-SA');
     for (const path of ['/', '/contact', '/categories', '/products']) {
       await open(page, path, lang);
+      if (path === '/') await checkFloatingWhatsApp(page, lang);
+      if (path === '/categories') assert.equal(await page.locator('main img').count(), 0);
       if (['/categories', '/products'].includes(path)) {
         const href = await page.locator('main a[href^="' + path + '/"]').first().getAttribute('href');
         assert.ok(href);
         await open(page, new URL(href, origin).pathname, lang);
+        if (path === '/products') {
+          const label = lang === 'ar' ? 'اطلب عبر واتساب' : 'Order via WhatsApp';
+          const order = page.locator('main').getByRole('link', { name: label, exact: true }).first();
+          const link = new URL(await order.getAttribute('href'));
+          assert.equal(link.origin, 'https://wa.me');
+          assert.match(link.pathname, /^\/\d+$/);
+          const message = link.searchParams.get('text');
+          assert.ok(message?.includes(await page.locator('main h1').innerText()));
+          assert.ok(message.includes(lang === 'ar' ? 'السعر:' : 'Price:'));
+          assert.ok(message.endsWith(new URL(page.url()).pathname));
+        }
       }
     }
     await signIn(page, lang);
@@ -228,6 +264,39 @@ test('Arabic expense categories preserve the English name when a translation is 
   assert.equal(updated.name, base);
   assert.equal(updated.nameAr, null);
   await dialog.getByRole('button', { name: 'تعديل ' + base, exact: true }).waitFor();
+});
+
+test('Translate uses local packs in both directions and protects the other field', async (t) => {
+  const page = await visit(t, 'en-GB');
+  await signIn(page, 'en');
+  await open(page, '/admin/products/new', 'en');
+  const english = page.locator('#name');
+  const arabic = page.locator('#nameAr');
+  const intoArabic = page.locator('button[aria-controls="nameAr"]');
+  const intoEnglish = page.locator('button[aria-controls="name"]');
+  assert.equal(await intoArabic.count(), 0);
+  assert.equal(await intoEnglish.count(), 0);
+  await english.fill('New product');
+  await page.route('**/translation/models.json', route => route.abort(), { times: 1 });
+  await intoArabic.click();
+  await page.getByText(/Translation failed/).waitFor();
+  assert.equal(await arabic.inputValue(), '');
+  assert.equal(await english.inputValue(), 'New product');
+  await intoArabic.click();
+  await page.waitForFunction(() => document.querySelector('#nameAr').value === 'منتج جديد');
+  await arabic.fill('مصباح كهربائي');
+  await intoEnglish.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByText('Electric light bulb').waitFor();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal(await english.inputValue(), 'New product');
+  await intoEnglish.click();
+  await dialog.getByRole('button', { name: 'Use translation' }).click();
+  assert.equal(await english.inputValue(), 'Electric light bulb');
+  assert.equal(await arabic.inputValue(), 'مصباح كهربائي');
+  await english.fill('LED light bulb');
+  assert.equal(await english.inputValue(), 'LED light bulb');
+  assert.equal(new URL(page.url()).pathname, '/admin/products/new');
 });
 
 for (const document of ['purchases', 'sales']) {

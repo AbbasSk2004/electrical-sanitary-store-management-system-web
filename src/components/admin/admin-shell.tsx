@@ -23,9 +23,10 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import * as React from 'react';
 
-import { BrandMark } from '@/components/brand-mark';
+import { useAdminSettings } from '@/components/admin/admin-settings-provider';
 import { ProfileDialog } from '@/components/admin/profile-dialog';
 import { LanguageToggle } from '@/components/language-toggle';
+import { StoreIcons, StoreLogo } from '@/components/store-logo';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -137,9 +138,17 @@ function isActivePath(pathname: string, item: NavItem): boolean {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslations();
+export function AdminShell({ children, initialLogoUrl }: {
+  children: React.ReactNode;
+  initialLogoUrl?: string;
+}) {
+  const { t, locale } = useTranslations();
   const { profile, isLoading, isAuthenticated, signOut, isSigningOut } = useSession();
+  const { data: settings } = useAdminSettings(isAuthenticated);
+  const logoUrl = settings?.logoUrl ?? initialLogoUrl;
+  const storeName = locale === 'ar'
+    ? settings?.storeNameAr || settings?.storeName
+    : settings?.storeName || settings?.storeNameAr;
   const pathname = usePathname();
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
@@ -160,7 +169,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   if (isLoading) {
-    return <AdminShellSkeleton />;
+    return (
+      <>
+        <StoreIcons logoUrl={logoUrl} />
+        <AdminShellSkeleton />
+      </>
+    );
   }
 
   if (!isAuthenticated) {
@@ -179,9 +193,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     // lengthens the document, producing a second, competing page scrollbar. Making the
     // shell the containing block puts every such element back inside the clip.
     <div className="relative min-h-dvh bg-canvas lg:flex lg:h-dvh lg:overflow-hidden">
+      <StoreIcons logoUrl={logoUrl} />
       {/* ── Desktop sidebar ─────────────────────────────────────────────────── */}
       <aside className="hidden w-64 shrink-0 border-e border-slate-200 bg-white lg:flex lg:h-dvh lg:flex-col">
-        <SidebarBrand />
+        <SidebarBrand logoUrl={logoUrl} storeName={storeName} />
         <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label={t("التنقل في لوحة التحكم")}>
           <NavSections pathname={pathname} />
         </nav>
@@ -204,7 +219,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             className="relative flex h-full w-[85vw] max-w-xs flex-col border-e border-slate-200 bg-white"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pe-2">
-              <SidebarBrand />
+              <SidebarBrand logoUrl={logoUrl} storeName={storeName} />
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
@@ -295,16 +310,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function SidebarBrand() {
+function SidebarBrand({ logoUrl, storeName }: { logoUrl?: string; storeName?: string }) {
   return (
     <Link
       href="/admin"
-      className="flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-100 px-4"
+      className="flex h-14 min-w-0 items-center gap-2.5 border-b border-slate-100 px-4"
     >
-      {/* The original storefront mark — not a letter monogram. */}
-      <BrandMark size={28} />
+      <StoreLogo logoUrl={logoUrl} size={28} />
       <span className="truncate text-sm font-semibold tracking-tight text-slate-900">
-        Store Management System
+        {storeName || 'Store Management System'}
       </span>
     </Link>
   );
