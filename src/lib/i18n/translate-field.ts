@@ -1,57 +1,57 @@
+import { ApiError, request } from '@/lib/api/api';
+
+import { catalogueTranslation } from './catalogue-terms';
 import type { Locale } from './locale';
 
-type Translator = {
-  translate(input: {
-    from: Locale;
-    to: Locale;
-    text: string;
-  }): Promise<{ target: { text: string } }>;
-  delete(): Promise<void>;
-};
+// Leave time for the editor to re-render within two seconds of the click.
+const deadlineMs = 1_950;
+let nextWarmup = 0;
 
-// The module, worker and language packs load only after a Translate click.
-// Only static assets are fetched. The text goes to the local worker.
-async function createTranslator(): Promise<Translator> {
-  if (!window.Worker || !window.WebAssembly) throw new Error('Translation is unavailable');
-  const url = '/translation/translator.js';
-  const { BatchTranslator } = (await import(/* webpackIgnore: true */ url)) as {
-    BatchTranslator: new (options: { workers: number; registryUrl: string }) => Translator;
-  };
-  return new BatchTranslator({ workers: 1, registryUrl: '/translation/models.json' });
+function post(body: { warmup: true } | { from: Locale; text: string }, signal: AbortSignal) {
+  return request<{ text: string | null }>('/api/translate', {
+    method: 'POST',
+    authenticated: true,
+    body,
+    signal,
+  });
 }
 
-let engine: Promise<Translator> | undefined;
-let active = 0;
-let idleTimer: number | undefined;
-
-function dispose() {
-  void engine?.then((translator) => translator.delete()).catch(() => {});
-  engine = undefined;
+/** All fields in an editor share one best-effort, text-free warm-up. */
+export function warmTranslator() {
+  if (Date.now() < nextWarmup) return;
+  nextWarmup = Date.now() + 4 * 60_000;
+  void post({ warmup: true }, AbortSignal.timeout(5_000)).catch(() => {
+    nextWarmup = 0;
+  });
 }
 
-/** A single worker queues simultaneous requests from different fields. */
-export async function translateField(from: Locale, text: string): Promise<string> {
-  window.clearTimeout(idleTimer);
-  active++;
-  let deadline: number | undefined;
+export class TranslationTimeout extends Error {}
+
+export async function translateField(from: Locale, value: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const deadline = performance.now() + deadlineMs;
+  const text = value.trim();
+  const term = catalogueTranslation(from, text);
+  if (term) return term;
+
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  signal.addEventListener('abort', abort, { once: true });
+  const timer = window.setTimeout(abort, deadline - performance.now());
   try {
-    engine ??= createTranslator();
-    const result = await Promise.race([
-      engine.then((translator) =>
-        translator.translate({ from, to: from === 'en' ? 'ar' : 'en', text: text.trim() }),
-      ),
-      new Promise<never>((_, reject) => {
-        deadline = window.setTimeout(() => reject(new Error('Translation timed out')), 75_000);
-      }),
-    ]);
-    const translated = result.target.text.trim();
+    const result = await post({ from, text }, controller.signal);
+    if (performance.now() >= deadline) throw new TranslationTimeout();
+    const translated = result?.text?.trim();
     if (!translated) throw new Error('Empty translation');
     return translated;
   } catch (error) {
-    if (active === 1) dispose();
+    signal.throwIfAborted();
+    if (controller.signal.aborted || (error instanceof ApiError && error.status === 504)) {
+      throw new TranslationTimeout();
+    }
     throw error;
   } finally {
-    window.clearTimeout(deadline);
-    if (--active === 0) idleTimer = window.setTimeout(dispose, 5 * 60_000);
+    window.clearTimeout(timer);
+    signal.removeEventListener('abort', abort);
   }
 }

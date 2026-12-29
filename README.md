@@ -40,13 +40,15 @@ The [locale resolver](src/lib/i18n/locale.ts) ranks browser preferences by quali
 
 The root layout sets `lang` and `dir` for each request. Server Components and the client context use the same locale. The API receives it through `Accept-Language`. Each bilingual field accepts Arabic, English, or both. When one language is missing, both views display the supplied text. The editor keeps the missing input empty.
 
-**Translate** appears beside a populated field. It fills the other input, with a preview before replacing existing text. Editing either input cancels the pending result. Review the translation before saving, especially names, measurements and model numbers.
+**Translate to Arabic** and **Translate to English** work in either interface language. If both inputs contain the same Arabic or English text, the editor offers the direction that matches it. An empty destination fills automatically. For an existing value, each field offers its own **Use translation** and **Cancel** actions. Editing either input or closing the form cancels the pending result. Review names, measurements and model numbers before saving.
 
-Translation runs in a browser worker using [Bergamot](https://github.com/browsermt/bergamot-translator) and the [Firefox Translations models](https://github.com/mozilla/firefox-translations-models) (MPL-2.0). Only the admin's browser loads these files on demand from the store. Text stays on the device. First use loads about 5 MB of WebAssembly and 36 MB of model data per language direction.
+Known product units and [catalogue terms](src/lib/i18n/catalogue-terms.ts) translate in the browser. For other text, clicking the button sends only the selected field and source language to the store's [Next.js translation route](src/app/api/translate/route.ts). Opening a bilingual editor can warm up the engine without sending field content. The route checks the origin and CSRF token and verifies the session with the NestJS API. The text stays within the store's web application. Translation results are private and saved only through the form's normal Save action.
 
-Both `npm run dev` and `npm run build` run the [preparation script](scripts/prepare-translator.mjs) first. Use `npm run build` as the deployment build command. A clean build needs access to `firefox-settings-attachments.cdn.mozilla.net` to download about 73 MB of language packs. The script checks every file against its pinned SHA-256 hash before serving it. A stalled transfer retries once after 90 seconds without data.
+The editor stops waiting within two seconds. A slow connection, cold server, busy worker or very long input can prevent a result in time. A timeout, failed request or translation longer than the destination allows leaves both values intact.
 
-GitHub Actions and Vercel reuse verified model files from `.next/cache/translation`. Local builds reuse the files in `public/translation`. Git ignores both directories. Include `public/translation` when packaging a built site.
+The [server engine](src/lib/i18n/translate-server.ts) runs [Bergamot](https://github.com/browsermt/bergamot-translator) and the [Firefox Translations models](https://github.com/mozilla/firefox-translations-models) (MPL-2.0) in Node.js worker threads. The two directions can run concurrently. Long descriptions can use both threads. Workers shut down after five idle minutes. Allow 2 GB of memory for the web function. No external translation service or API key is needed.
+
+Use `npm run build` as the deployment build command. Both `npm run dev` and `npm run build` run the [preparation script](scripts/prepare-translator.mjs). A clean build downloads about 73 MB from `firefox-settings-attachments.cdn.mozilla.net` and verifies each language file against its pinned SHA-256 hash. GitHub Actions and Vercel reuse the files in `.next/cache/translation`. Local builds reuse `translation-runtime/`. Next.js includes this private directory in the output trace for `/api/translate`. Include the directory beside `package.json` when packaging a server manually.
 
 The configured logo supplies the public header, login screen, admin navigation and browser icons. Removing it restores the default mark. Categories display text and product counts. Product images have their own editor.
 
@@ -144,7 +146,7 @@ Create a private `.env.local` using the variable names in [.env.example](.env.ex
 
 | Variable | Purpose |
 | --- | --- |
-| `API_URL` | Server-side catalogue reads, using the API origin without a path |
+| `API_URL` | Server-side catalogue reads and translation session checks, using the API origin without a path |
 | `BACKEND_URL` | Server-side proxy destination for browser requests |
 | `NEXT_PUBLIC_SITE_URL` | Storefront origin used for links, metadata, and the sitemap |
 | `NEXT_PUBLIC_AUTH_API_URL` | Leave empty for the same-origin admin proxy |
@@ -164,11 +166,11 @@ npm test
 npm run build
 ```
 
-The [unit tests](tests) cover decimal entry, cumulative credits, language preferences, dictionary placeholders, and plural forms.
+The [unit tests](tests) cover decimal entry, cumulative credits, language preferences, catalogue terms, dictionary placeholders, and plural forms.
 
 ### Browser tests
 
-The [Chromium suite](tests/browser-smoke.mjs) exercises public and authenticated routes in both languages, mobile navigation, simultaneous language requests, date filters, decimal entry, retries after a lost response, and partial returns. On product pages it checks the WhatsApp link, product name, localized price label, and product URL without opening a chat or changing store settings.
+The [Chromium suite](tests/browser-smoke.mjs) exercises public and authenticated routes in both languages, mobile navigation, simultaneous language requests, date filters, decimal entry, retries after a lost response, and partial returns. Translation checks include both directions, session checks, field replacement, cancellation and late responses. On product pages it checks the WhatsApp link, product name, localized price label, and product URL without opening a chat or changing store settings.
 
 1. Use a dedicated loopback PostgreSQL 18.7 database ending in `_test`. Apply the backend migrations and seed synthetic data. Verify the running API points to that database. The suite creates transactions.
 2. Start both applications on loopback origins. Set `STORE_TEST_SITE`, `STORE_TEST_DATABASE`, `BACKEND_URL`, `STORE_TEST_LOGIN`, and `STORE_TEST_PASSWORD` for the test process. Use a synthetic administrator and allow enough sign-ins for the test contexts.

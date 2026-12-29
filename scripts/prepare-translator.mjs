@@ -1,20 +1,21 @@
 import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
-// Bergamot resolves its worker and WebAssembly relative to the unbundled module.
-const runtime = new URL('../node_modules/@browsermt/bergamot-translator/', import.meta.url);
-const output = new URL('../public/translation/', import.meta.url);
-// Vercel keeps .next/cache between builds. Local builds reuse the public files directly.
+// Only the translation route needs these files. Keep them out of public/.
+const runtime = new URL('../node_modules/@browsermt/bergamot-translator/worker/', import.meta.url);
+const output = new URL('../translation-runtime/', import.meta.url);
+// Vercel keeps .next/cache between builds. Local builds reuse the runtime files.
 const hosted = process.env.VERCEL === '1' || process.env.GITHUB_ACTIONS === 'true';
 const packs = hosted ? new URL('../.next/cache/translation/', import.meta.url) : output;
-await mkdir(new URL('worker/', output), { recursive: true });
+await mkdir(output, { recursive: true });
 if (hosted) await mkdir(packs, { recursive: true });
-for (const file of [
-  'translator.js',
-  'worker/translator-worker.js',
-  'worker/bergamot-translator-worker.js',
-  'worker/bergamot-translator-worker.wasm',
-]) {
+
+// Bergamot 0.4.9 uses require() in its Node worker even in an ESM project.
+// Pass the file URL directly to fs so drive letters and escaped paths work.
+const worker = await readFile(new URL('translator-worker.js', runtime), 'utf8');
+if (!worker.includes('readFile(url.pathname)')) throw new Error('Check the Bergamot Node adapter');
+await writeFile(new URL('translator-worker.cjs', output), worker.replace('readFile(url.pathname)', 'readFile(url)'));
+for (const file of ['bergamot-translator-worker.js', 'bergamot-translator-worker.wasm']) {
   await copyFile(new URL(file, runtime), new URL(file, output));
 }
 
@@ -33,10 +34,8 @@ const models = {
   },
 };
 
-// Mirror the packs on the store's origin. Mozilla's attachment service can
-// reject browser requests. Verify cached and new files before publishing.
-async function preparePack(file, expectedSha256Hash) {
-  const target = new URL(file, packs);
+async function preparePack(name, file, expectedSha256Hash) {
+  const target = new URL(hosted ? file : name, packs);
   const valid = (bytes) => createHash('sha256').update(bytes).digest('hex') === expectedSha256Hash;
   const cached = await readFile(target).catch((error) => {
     if (error.code !== 'ENOENT') throw error;
@@ -46,8 +45,7 @@ async function preparePack(file, expectedSha256Hash) {
     if (!valid(bytes)) throw new Error(`Invalid checksum for ${file}`);
     await writeFile(target, bytes);
   }
-  if (hosted) await copyFile(target, new URL(file, output));
-  return { name: '/translation/' + file, expectedSha256Hash };
+  if (hosted) await copyFile(target, new URL(name, output));
 }
 
 async function download(file) {
@@ -74,11 +72,8 @@ async function download(file) {
   }
 }
 
-const registry = {};
 for (const [pair, parts] of Object.entries(models)) {
-  registry[pair] = {};
   for (const [part, [file, hash]] of Object.entries(parts)) {
-    registry[pair][part] = await preparePack(file, hash);
+    await preparePack(`${pair}.${part}`, file, hash);
   }
 }
-await writeFile(new URL('models.json', output), JSON.stringify(registry));

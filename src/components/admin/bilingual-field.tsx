@@ -3,12 +3,13 @@
 import { Languages, LoaderCircle } from 'lucide-react';
 import * as React from 'react';
 
-import { ConfirmDialog } from '@/components/admin/confirm-dialog';
+import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
+import { ApiError } from '@/lib/api/api';
 import type { Translator } from '@/lib/i18n';
 import { useTranslations } from '@/lib/i18n/client';
 import type { Locale } from '@/lib/i18n/locale';
-import { translateField } from '@/lib/i18n/translate-field';
+import { translateField, TranslationTimeout, warmTranslator } from '@/lib/i18n/translate-field';
 
 type TextField = {
   value: string;
@@ -72,6 +73,16 @@ export function BilingualField({
   const fields = { en, ar };
   const ids = { en: id, ar: arId };
   const languages: Locale[] = locale === 'ar' ? ['ar', 'en'] : ['en', 'ar'];
+  // Older records can contain the same untranslated text on both sides.
+  // Offer the direction matching that text, independent of the interface language.
+  const duplicate = en.value.trim() === ar.value.trim() ? en.value : '';
+  const source = /\p{Script=Arabic}/u.test(duplicate)
+    ? 'ar'
+    : /\p{Script=Latin}/u.test(duplicate)
+      ? 'en'
+      : null;
+
+  React.useEffect(warmTranslator, []);
 
   // Closing a dialog or editing either value invalidates an unfinished translation.
   React.useEffect(() => () => pending?.controller.abort(), [pending]);
@@ -89,7 +100,11 @@ export function BilingualField({
     setPending({ from, controller });
     setFailure('');
     try {
-      const text = await translateField(from, fields[from].value);
+      const value = fields[from].value.trim();
+      const index =
+        suggestions?.[from].findIndex((item) => item.toLowerCase() === value.toLowerCase()) ?? -1;
+      const text =
+        suggestions?.[to][index] ?? (await translateField(from, value, controller.signal));
       if (controller.signal.aborted) return;
       if (text.length > maxLength) {
         setFailure(t('الترجمة أطول من {0} حرفاً. اختصر النص وحاول مجدداً.', [maxLength]));
@@ -98,8 +113,13 @@ export function BilingualField({
       } else {
         edit(to, text);
       }
-    } catch {
-      if (!controller.signal.aborted) {
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof TranslationTimeout) {
+        setFailure(t('لم تكتمل الترجمة خلال ثانيتين. حاول مجدداً أو اختصر النص.'));
+      } else if (error instanceof ApiError && (error.isUnauthorized || error.isForbidden)) {
+        setFailure(t('يرجى تسجيل الدخول من جديد للمتابعة.'));
+      } else {
         setFailure(t('تعذّرت الترجمة. حاول مجدداً أو اكتب الترجمة يدوياً.'));
       }
     } finally {
@@ -132,7 +152,7 @@ export function BilingualField({
             autoFocus: autoFocus && from === locale,
             maxLength,
             hasError: Boolean(error),
-            'aria-describedby': error ? `${id}-error` : undefined,
+            'aria-describedby': error || failure ? `${id}-error` : undefined,
             onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
               edit(from, event.target.value),
           };
@@ -143,7 +163,7 @@ export function BilingualField({
                   <span className="sr-only">{label} </span>
                   {from === 'ar' ? t('العربية') : t('الإنجليزية')}
                 </label>
-                {value.trim() && (
+                {value.trim() && (!source || from === source) && (
                   <button
                     type="button"
                     aria-controls={ids[to]}
@@ -152,7 +172,7 @@ export function BilingualField({
                         ? t('ترجمة {0} إلى العربية', [label])
                         : t('ترجمة {0} إلى الإنجليزية', [label])
                     }
-                    disabled={Boolean(pending)}
+                    disabled={Boolean(pending || preview)}
                     onClick={() => void translate(from, to)}
                     className="inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium text-brand-700 transition-colors hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60"
                   >
@@ -161,7 +181,11 @@ export function BilingualField({
                     ) : (
                       <Languages className="size-3.5" aria-hidden="true" />
                     )}
-                    {pending?.from === from ? t('جارٍ الترجمة…') : t('ترجمة')}
+                    {pending?.from === from
+                      ? t('جارٍ الترجمة…')
+                      : to === 'ar'
+                        ? t('ترجمة إلى العربية')
+                        : t('ترجمة إلى الإنجليزية')}
                   </button>
                 )}
               </div>
@@ -189,21 +213,37 @@ export function BilingualField({
         {failure || error}
       </p>
       {preview && (
-        <ConfirmDialog
-          open
-          destructive={false}
-          title={preview.to === 'ar' ? t('استبدال النص العربي؟') : t('استبدال النص الإنجليزي؟')}
-          description={
-            <p lang={preview.to} dir="auto" className="whitespace-pre-wrap break-words">
+        <div
+          role="group"
+          aria-labelledby={`${id}-replace`}
+          className="mt-2 rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm"
+        >
+          <div role="status">
+            <p id={`${id}-replace`} className="font-medium text-slate-900">
+              {preview.to === 'ar' ? t('استبدال النص العربي؟') : t('استبدال النص الإنجليزي؟')}
+            </p>
+            <p
+              lang={preview.to}
+              dir="auto"
+              className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words"
+            >
               {preview.text}
             </p>
-          }
-          confirmLabel={t('استخدام الترجمة')}
-          onOpenChange={(open) => {
-            if (!open) setPreview(null);
-          }}
-          onConfirm={() => edit(preview.to, preview.text)}
-        />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="brand"
+              onClick={() => edit(preview.to, preview.text)}
+            >
+              {t('استخدام الترجمة')}
+            </Button>
+            <Button type="button" size="sm" variant="secondary" onClick={() => setPreview(null)}>
+              {t('إلغاء')}
+            </Button>
+          </div>
+        </div>
       )}
     </fieldset>
   );

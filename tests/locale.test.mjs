@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { catalogueTranslation } from '../src/lib/i18n/catalogue-terms.ts';
 import { EN_DICTIONARY } from '../src/lib/i18n/dictionary.ts';
 import { resolveWebsiteLocale } from '../src/lib/i18n/locale.ts';
 
@@ -29,4 +30,14 @@ test('explicit language overrides the device until changed', () => {
   assert.equal(resolveWebsiteLocale('ar', 'fr'), 'ar');
   assert.equal(resolveWebsiteLocale('invalid', 'ar'), 'ar');
   assert.equal(resolveWebsiteLocale('%', 'en'), 'en');
+});
+
+test('catalogue terms work in both directions and preserve the context of unknown sentences', () => {
+  assert.equal(catalogueTranslation('ar', 'صحية وسباكة'), 'Plumbing & Sanitary');
+  assert.equal(catalogueTranslation('en', 'Plumbing and sanitary'), 'صحية وسباكة');
+  assert.equal(catalogueTranslation('ar', 'خلاطات وصمامات وأنابيب ووصلات.'), 'Mixers, valves, pipes and fittings.');
+  assert.equal(catalogueTranslation('en', 'Mixers, valves, pipes and fittings.'), 'خلاطات وصمامات وأنابيب ووصلات.');
+  assert.equal(catalogueTranslation('en', 'Switches & sockets'), 'مفاتيح ومقابس');
+  assert.equal(catalogueTranslation('en', 'Pipes and mounting brackets'), undefined);
+  assert.equal(catalogueTranslation('ar', 'مقبس كهربائي مع غطاء للحماية'), undefined);
 });

@@ -145,7 +145,7 @@ export async function proxy(request: NextRequest) {
  * backend's Set-Cookie headers land on `skaiki-store.vercel.app` (first-party)
  * instead of the cross-site backend. `/api/public/*` browser reads share the
  * same origin while server-side public fetches retain their cache policy.
- * `/api/revalidate` is excluded and continues to run in Next.js itself.
+ * `/api/revalidate` and `/api/translate` run in Next.js itself.
  */
 export const config = {
   matcher: ['/api/admin/:path*', '/api/public/:path*'],

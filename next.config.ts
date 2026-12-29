@@ -29,6 +29,10 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
   outputFileTracingRoot: process.cwd(),
+  // Node loads the worker, WASM and both language packs directly from disk.
+  outputFileTracingIncludes: {
+    '/api/translate': ['./translation-runtime/*'],
+  },
 
   images: {
     /**

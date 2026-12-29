@@ -183,7 +183,8 @@ for (const lang of ['en', 'ar']) {
           const message = link.searchParams.get('text');
           assert.ok(message?.includes(await page.locator('main h1').innerText()));
           assert.ok(message.includes(lang === 'ar' ? 'السعر:' : 'Price:'));
-          assert.ok(message.endsWith(new URL(page.url()).pathname));
+          // The message can contain an Arabic slug while the address bar URL is encoded.
+          assert.equal(new URL(message.split('\n').at(-1)).href, page.url());
         }
       }
     }
@@ -205,7 +206,12 @@ for (const lang of ['en', 'ar']) {
           await page.locator('#nameAr').waitFor();
           const en = await page.locator('#name').inputValue();
           const ar = await page.locator('#nameAr').inputValue();
-          assert.ok(en && ar && en !== ar, 'Seed both names');
+          const detail = await page.request.get('/api' + new URL(page.url()).pathname);
+          assert.ok(detail.ok());
+          const { data } = await detail.json();
+          assert.ok(en || ar, 'A product requires at least one language');
+          assert.equal(en, data.nameEn ?? '');
+          assert.equal(ar, data.nameAr ?? '');
           assert.equal(await page.locator('#name').getAttribute('dir'), 'ltr');
           assert.equal(await page.locator('#nameAr').getAttribute('dir'), 'rtl');
         }
@@ -266,10 +272,43 @@ test('Arabic expense categories preserve the English name when a translation is 
   await dialog.getByRole('button', { name: 'تعديل ' + base, exact: true }).waitFor();
 });
 
-test('Translate uses local packs in both directions and protects the other field', async (t) => {
+test('Translate checks the session and CSRF token and rejects invalid input', async (t) => {
+  const page = await visit(t, 'en-GB');
+  const post = (data, headers = {}) => page.request.post('/api/translate', { data, headers: { origin, ...headers } });
+  const data = { from: 'en', text: 'New product' };
+  assert.equal((await post(data)).status(), 401);
+  await signIn(page, 'en');
+  assert.equal((await post(data)).status(), 403);
+  const cookies = await page.context().cookies();
+  const headers = { 'X-CSRF-Token': cookies.find(({ name }) => name === 'admin_csrf').value };
+  assert.equal((await post(data, { ...headers, origin: 'https://example.org' })).status(), 403);
+  for (const bad of [{ from: 'fr', text: 'test' }, { from: 'en', text: ' ' }, { from: 'ar', text: 'س'.repeat(4001) }]) {
+    assert.equal((await post(bad, headers)).status(), 400);
+  }
+  const response = await post(data, headers);
+  assert.equal(response.status(), 200);
+  assert.match(response.headers()['cache-control'], /no-store/);
+  assert.equal((await response.json()).data.text, 'منتج جديد');
+  const product = 'New product. '.repeat(62).trim();
+  const light = 'Electric light bulb. '.repeat(38).trim();
+  const long = await post({ from: 'en', text: product + '\n\n' + light }, headers);
+  assert.equal(long.status(), 200);
+  const paragraphs = (await long.json()).data.text.split('\n\n');
+  assert.equal(paragraphs.length, 2);
+  assert.match(paragraphs[0], /منتج/);
+  assert.match(paragraphs[1], /كهربائ/);
+});
+
+test('Translate works in both directions without downloading models and protects the other field', async (t) => {
   const page = await visit(t, 'en-GB');
   await signIn(page, 'en');
+  const assets = [];
+  page.on('request', r => {
+    if (/\/translation\/|\.(wasm|spm|bin)$/.test(r.url())) assets.push(r.url());
+  });
+  const warmup = page.waitForRequest(r => r.url().endsWith('/api/translate'));
   await open(page, '/admin/products/new', 'en');
+  assert.deepEqual((await warmup).postDataJSON(), { warmup: true });
   const english = page.locator('#name');
   const arabic = page.locator('#nameAr');
   const intoArabic = page.locator('button[aria-controls="nameAr"]');
@@ -277,7 +316,7 @@ test('Translate uses local packs in both directions and protects the other field
   assert.equal(await intoArabic.count(), 0);
   assert.equal(await intoEnglish.count(), 0);
   await english.fill('New product');
-  await page.route('**/translation/models.json', route => route.abort(), { times: 1 });
+  await page.route('**/api/translate', route => route.abort(), { times: 1 });
   await intoArabic.click();
   await page.getByText(/Translation failed/).waitFor();
   assert.equal(await arabic.inputValue(), '');
@@ -286,17 +325,97 @@ test('Translate uses local packs in both directions and protects the other field
   await page.waitForFunction(() => document.querySelector('#nameAr').value === 'منتج جديد');
   await arabic.fill('مصباح كهربائي');
   await intoEnglish.click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByText('Electric light bulb').waitFor();
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  const preview = page.getByRole('group', { name: 'Replace the English text?' });
+  await preview.getByText('Electric light bulb').waitFor();
+  await preview.getByRole('button', { name: 'Cancel' }).click();
   assert.equal(await english.inputValue(), 'New product');
   await intoEnglish.click();
-  await dialog.getByRole('button', { name: 'Use translation' }).click();
+  await preview.getByRole('button', { name: 'Use translation' }).click();
   assert.equal(await english.inputValue(), 'Electric light bulb');
   assert.equal(await arabic.inputValue(), 'مصباح كهربائي');
   await english.fill('LED light bulb');
   assert.equal(await english.inputValue(), 'LED light bulb');
+  await page.locator('#unit').fill('Roll');
+  await page.locator('button[aria-controls="unitAr"]').click();
+  assert.equal(await page.locator('#unitAr').inputValue(), 'لفّة');
   assert.equal(new URL(page.url()).pathname, '/admin/products/new');
+  assert.deepEqual(assets, []);
+});
+
+test('Translate handles duplicate category text and independent suggestions in Arabic', async (t) => {
+  const page = await visit(t, 'ar-LB', true);
+  await signIn(page, 'ar');
+  await open(page, '/admin/categories', 'ar');
+  await page.getByRole('button', { name: 'إضافة تصنيف' }).click();
+  const dialog = page.getByRole('dialog');
+  const name = 'صحية وسباكة';
+  const description = 'خلاطات وصمامات وأنابيب ووصلات.';
+  for (const suffix of ['', '-ar']) {
+    await dialog.locator('#category-name' + suffix).fill(name);
+    await dialog.locator('#category-description' + suffix).fill(description);
+  }
+  assert.equal(await dialog.locator('button[aria-controls$="-ar"]').count(), 0);
+  await dialog.locator('button[aria-controls="category-name"]').click();
+  await dialog.locator('button[aria-controls="category-description"]').click();
+  await dialog.getByText('Plumbing & Sanitary').waitFor();
+  await dialog.getByText('Mixers, valves, pipes and fittings.').waitFor();
+  assert.equal(await dialog.locator('#category-name').inputValue(), name);
+  assert.equal(await dialog.locator('#category-description').inputValue(), description);
+  await dialog.getByRole('button', { name: 'استخدام الترجمة' }).first().click();
+  await dialog.getByRole('button', { name: 'استخدام الترجمة' }).click();
+  assert.equal(await dialog.locator('#category-name').inputValue(), 'Plumbing & Sanitary');
+  assert.equal(await dialog.locator('#category-description').inputValue(), 'Mixers, valves, pipes and fittings.');
+  assert.equal(await dialog.locator('#category-name-ar').inputValue(), name);
+  assert.equal(await dialog.locator('#category-description-ar').inputValue(), description);
+  await dialog.locator('#category-name-ar').fill('Plumbing & Sanitary');
+  assert.equal(await dialog.locator('button[aria-controls="category-name"]').count(), 0);
+  await dialog.locator('button[aria-controls="category-name-ar"]').click();
+  await dialog.getByRole('button', { name: 'استخدام الترجمة' }).click();
+  assert.equal(await dialog.locator('#category-name-ar').inputValue(), name);
+
+  // Exercise both models together, independently of the local glossary.
+  await dialog.locator('#category-name').fill('');
+  await dialog.locator('#category-name-ar').fill('مصباح كهربائي');
+  await dialog.locator('#category-description').fill('New product');
+  await dialog.locator('#category-description-ar').fill('');
+  await dialog.locator('button[aria-controls]').evaluateAll(buttons => buttons.forEach(button => button.click()));
+  await page.waitForFunction(() =>
+    document.querySelector('#category-name').value === 'Electric light bulb' &&
+    document.querySelector('#category-description-ar').value === 'منتج جديد');
+});
+
+test('Translate cancels edited fields, times out promptly and ignores late results', async (t) => {
+  const page = await visit(t, 'en-GB');
+  await signIn(page, 'en');
+  await open(page, '/admin/products/new', 'en');
+  await finishNavigation(page);
+  const english = page.locator('#name');
+  const arabic = page.locator('#nameAr');
+  const button = page.locator('button[aria-controls="nameAr"]');
+  await english.fill('Water pump');
+  async function delayTranslation() {
+    const { promise, resolve } = Promise.withResolvers();
+    await page.route('**/api/translate', route => resolve(route), { times: 1 });
+    await button.click();
+    return promise;
+  }
+  const result = { json: { success: true, data: { text: 'مضخة مياه' } } };
+  const cancelled = await delayTranslation();
+  await arabic.fill('نص يدوي');
+  await cancelled.fulfill(result);
+  assert.equal(await button.isEnabled(), true);
+  const slow = await delayTranslation();
+  await page.getByText(/two seconds/).waitFor({ timeout: 2200 });
+  await slow.fulfill(result);
+  await finishNavigation(page);
+  assert.equal(await english.inputValue(), 'Water pump');
+  assert.equal(await arabic.inputValue(), 'نص يدوي');
+  assert.equal(await page.getByText('مضخة مياه').count(), 0);
+  await page.route('**/api/translate', route =>
+    route.fulfill({ json: { success: true, data: { text: 'س'.repeat(201) } } }), { times: 1 });
+  await button.click();
+  await page.getByText(/exceeds 200 characters/).waitFor();
+  assert.equal(await arabic.inputValue(), 'نص يدوي');
 });
 
 for (const document of ['purchases', 'sales']) {
